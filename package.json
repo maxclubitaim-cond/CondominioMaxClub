@@ -9,6 +9,10 @@
     "build": "vite build",
     "preview": "vite preview"
   },
+  {
+  "name": "meu-bot",
+  "version": "1.0.0"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
