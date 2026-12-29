@@ -3,26 +3,35 @@ import { supabase } from '../lib/supabase';
 import { compressImage } from '../utils/imageCompression';
 import { toast } from 'react-hot-toast';
 
+const SELECT = '*, perfis(nome)';
+const porData = (a, b) => new Date(b.data_registro) - new Date(a.data_registro);
+
 export function usePoolCleaning() {
-    const [registros, setRegistros] = useState([]);
+    const [registros, setRegistros] = useState([]); // medições e tratamentos, com `tipo`
     const [loading, setLoading] = useState(true);
 
     const fetchData = useCallback(async () => {
         setLoading(true);
-        try {
+        const buscar = async (tabela, tipo, nome) => {
             const { data, error } = await supabase
-                .from('limpeza_piscina')
-                .select('*, perfis(nome)')
+                .from(tabela)
+                .select(SELECT)
                 .order('data_registro', { ascending: false });
+            if (error) {
+                console.error(`Erro ao buscar ${nome} da piscina:`, error);
+                toast.error(`Erro ao carregar ${nome} da piscina.`);
+                return [];
+            }
+            return data.map(r => ({ ...r, tipo }));
+        };
 
-            if (error) throw error;
-            if (data) setRegistros(data);
-        } catch (error) {
-            console.error('Erro ao buscar registros de piscina:', error);
-            toast.error('Erro ao carregar histórico da piscina.');
-        } finally {
-            setLoading(false);
-        }
+        // Uma falha em uma das listas não esconde a outra
+        const [medicoes, tratamentos] = await Promise.all([
+            buscar('limpeza_piscina', 'medicao', 'as medições'),
+            buscar('tratamentos_piscina', 'tratamento', 'os tratamentos'),
+        ]);
+        setRegistros([...medicoes, ...tratamentos].sort(porData));
+        setLoading(false);
     }, []);
 
     useEffect(() => {
@@ -50,11 +59,11 @@ export function usePoolCleaning() {
         return urls;
     };
 
-    const registerTreatment = async (payload, profileId) => {
-        const { ph, cloro, alcalinidade, antesFiles, depoisFiles } = payload;
+    const adicionar = (registro, tipo) =>
+        setRegistros(prev => [{ ...registro, tipo }, ...prev].sort(porData));
 
-        const fotosAntesUrls = await uploadImages(antesFiles);
-        const fotosDepoisUrls = await uploadImages(depoisFiles);
+    const registerMeasurement = async ({ ph, cloro, alcalinidade, files }, profileId) => {
+        const fotos = await uploadImages(files);
 
         const { data, error } = await supabase
             .from('limpeza_piscina')
@@ -62,24 +71,34 @@ export function usePoolCleaning() {
                 ph: parseFloat(ph.replace(',', '.')),
                 cloro: parseFloat(cloro.replace(',', '.')),
                 alcalinidade: parseFloat(alcalinidade.replace(',', '.')),
-                fotos_antes: fotosAntesUrls,
-                fotos_depois: fotosDepoisUrls,
+                fotos_antes: fotos, // fotos da medição; fotos_depois só existe nos registros antigos
+                fotos_depois: [],
                 operador_id: profileId,
                 data_registro: new Date().toISOString()
             }])
-            .select('*, perfis(nome)');
+            .select(SELECT)
+            .single();
 
         if (error) throw error;
-        
-        if (data && data.length > 0) {
-            setRegistros(prev => [data[0], ...prev]);
-        }
-        return data;
+        adicionar(data, 'medicao');
+    };
+
+    // Data, hora e responsável são preenchidos pelo banco
+    const registerTreatment = async (produtos) => {
+        const { data, error } = await supabase
+            .from('tratamentos_piscina')
+            .insert({ produtos })
+            .select(SELECT)
+            .single();
+
+        if (error) throw error;
+        adicionar(data, 'tratamento');
     };
 
     return {
         registros,
         loading,
+        registerMeasurement,
         registerTreatment,
         reload: fetchData
     };
