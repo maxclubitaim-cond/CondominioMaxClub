@@ -59,6 +59,9 @@ const simOuNao = (valor) => (valor ? "Sim" : "Não");
 
 const montarTexto = (a) =>
   [
+    "🤖 _Mensagem automática_",
+    "Conselho, temos uma advertência para deliberar.",
+    "",
     "⚠️ *Nova advertência registrada*",
     "",
     `📅 *Data:* ${a.data}`,
