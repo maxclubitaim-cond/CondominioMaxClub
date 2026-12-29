@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Package, Search, Plus, CheckCircle, Clock, Info, PackageCheck, PackageOpen, Check, Trash2 } from 'lucide-react';
 import { formatDate } from '../utils/dateUtils';
+import { normalizarUnidade } from '../utils/unidades';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 
@@ -19,6 +20,7 @@ function AdminPackages() {
     const [descricao, setDescricao] = useState('');
     const [codigoRastreio, setCodigoRastreio] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const unidadeCadastro = normalizarUnidade(unidade);
     const [itemToDeliver, setItemToDeliver] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
 
@@ -55,12 +57,16 @@ function AdminPackages() {
             toast.error('Preencha a unidade e a descrição.');
             return;
         }
+        if (!unidadeCadastro) {
+            toast.error('Essa unidade não existe. Confira o número.');
+            return;
+        }
 
         setSubmitting(true);
         try {
             const { error } = await supabase.from('encomendas').insert([
                 {
-                    unidade: unidade.trim(),
+                    unidade: unidadeCadastro,
                     descricao: descricao.trim(),
                     codigo_rastreio: codigoRastreio.trim() || null,
                     recebido_por_operador_id: profile.id
@@ -239,12 +245,12 @@ function AdminPackages() {
                                         </td>
                                         <td className="px-6 py-5 hidden md:table-cell">
                                             <div className="flex flex-col">
-                                                <span className="text-xs font-bold text-slate-500">Rec: {formatDate(enc.data_recebimento)}</span>
+                                                <span className="text-xs font-bold text-slate-500">Rec: {formatDate(new Date(enc.data_recebimento))}</span>
                                                 <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">Por: {enc.recebedor?.nome || 'Sistema'}</span>
                                                 
                                                 {enc.status === 'ENTREGUE' && (
                                                     <div className="mt-2 pt-2 border-t border-slate-100 flex flex-col">
-                                                        <span className="text-xs font-bold text-emerald-600">Entr: {formatDate(enc.data_entrega)}</span>
+                                                        <span className="text-xs font-bold text-emerald-600">Entr: {enc.data_entrega && formatDate(new Date(enc.data_entrega))}</span>
                                                         <span className="text-[9px] text-emerald-500/70 font-bold uppercase tracking-widest mt-1">Por: {enc.entregador?.nome || 'Sistema'}</span>
                                                     </div>
                                                 )}
@@ -326,6 +332,12 @@ function AdminPackages() {
                                             placeholder="Ex: 101"
                                             required
                                         />
+                                        {unidade.trim().length >= 3 && !unidadeCadastro && (
+                                            <p className="mt-2 text-xs font-medium text-red-500">Essa unidade não existe. Use 011 a 016 ou 101 a 911.</p>
+                                        )}
+                                        {unidadeCadastro && unidadeCadastro !== unidade.trim() && (
+                                            <p className="mt-2 text-xs font-medium text-slate-500">Será registrada na unidade {unidadeCadastro}.</p>
+                                        )}
                                     </div>
                                     <div className="group/field">
                                         <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 group-focus-within/field:text-primary transition-colors">Descrição do Pacote *</label>

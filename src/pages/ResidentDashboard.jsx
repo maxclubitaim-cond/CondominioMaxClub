@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Package, Store, MessageSquare, MapPin, Clock, Lock, Key, X, Loader2, CheckCircle2 } from 'lucide-react';
+import { LogOut, Package, Store, MessageSquare, MapPin, Clock, Lock, Key, X, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { formatDate } from '../utils/dateUtils';
@@ -12,6 +12,9 @@ function ResidentDashboard() {
     const navigate = useNavigate();
     const [encomendas, setEncomendas] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [erroEncomendas, setErroEncomendas] = useState(false);
+    const [destaque, setDestaque] = useState(false);
+    const secaoEncomendas = useRef(null);
     const [isChangingPassword, setIsChangingPassword] = useState(false);
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -24,9 +27,22 @@ function ResidentDashboard() {
         }
     }, [morador]);
 
+    // Apaga o destaque da lista depois de um instante
+    useEffect(() => {
+        if (!destaque) return;
+        const espera = setTimeout(() => setDestaque(false), 1500);
+        return () => clearTimeout(espera);
+    }, [destaque]);
+
+    const irParaEncomendas = () => {
+        secaoEncomendas.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setDestaque(true);
+    };
+
     async function fetchMinhasEncomendas() {
         try {
             setLoading(true);
+            setErroEncomendas(false);
             const { data, error } = await supabase.rpc('obter_encomendas_morador', {
                 p_unidade: morador.unidade
             });
@@ -35,6 +51,8 @@ function ResidentDashboard() {
             setEncomendas(data || []);
         } catch (error) {
             console.error('Erro ao buscar encomendas:', error);
+            setEncomendas([]);
+            setErroEncomendas(true);
         } finally {
             setLoading(false);
         }
@@ -155,7 +173,10 @@ function ResidentDashboard() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     {/* Widgets Temporários */}
-                    <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-md transition-all group cursor-pointer">
+                    <div 
+                        onClick={irParaEncomendas}
+                        className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-md transition-all group cursor-pointer"
+                    >
                         <div className="w-12 h-12 bg-amber-50 text-amber-500 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                             <Package size={24} />
                         </div>
@@ -197,7 +218,10 @@ function ResidentDashboard() {
                     </div>
                 </div>
 
-                <div className="mt-10">
+                <div
+                    ref={secaoEncomendas}
+                    className={`mt-10 scroll-mt-28 rounded-[2rem] ring-offset-8 ring-offset-slate-50 transition-shadow duration-500 ${destaque ? 'ring-2 ring-primary/40' : ''}`}
+                >
                     <h3 className="font-bold text-slate-900 text-xl mb-6 flex items-center gap-3">
                         <Package className="text-primary" /> Encomendas Pendentes
                         {encomendas.length > 0 && (
@@ -211,6 +235,18 @@ function ResidentDashboard() {
                         <div className="bg-white p-12 rounded-[2rem] border border-slate-100 shadow-sm text-center">
                             <p className="text-slate-400 font-bold uppercase tracking-widest text-xs animate-pulse">Carregando pacotes...</p>
                         </div>
+                    ) : erroEncomendas ? (
+                        <div className="bg-white p-12 rounded-[2rem] border border-rose-100 shadow-sm text-center">
+                            <AlertCircle className="text-rose-400 w-12 h-12 mx-auto mb-4" />
+                            <h4 className="font-bold text-slate-900 text-lg">Não foi possível carregar suas encomendas</h4>
+                            <p className="text-slate-500 text-sm mt-1">Tente de novo. Se continuar, consulte a portaria.</p>
+                            <button
+                                onClick={fetchMinhasEncomendas}
+                                className="mt-6 bg-primary text-white text-xs font-bold uppercase tracking-widest px-6 py-3 rounded-xl hover:bg-blue-600 transition-colors"
+                            >
+                                Tentar de novo
+                            </button>
+                        </div>
                     ) : encomendas.length > 0 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {encomendas.map((enc) => (
@@ -222,7 +258,7 @@ function ResidentDashboard() {
                                         <h4 className="font-bold text-slate-800 text-lg leading-tight mb-1">{enc.descricao}</h4>
                                         <div className="flex flex-col gap-1 mt-2">
                                             <span className="text-xs text-slate-500 flex items-center gap-1.5 font-medium">
-                                                <Clock size={14} className="text-slate-400" /> Recebido em: {formatDate(enc.data_recebimento)}
+                                                <Clock size={14} className="text-slate-400" /> Recebido em: {formatDate(new Date(enc.data_recebimento))}
                                             </span>
                                             {enc.codigo_rastreio && (
                                                 <span className="text-[10px] font-mono bg-slate-100 text-slate-600 px-2 py-1 rounded-md w-fit mt-1">
