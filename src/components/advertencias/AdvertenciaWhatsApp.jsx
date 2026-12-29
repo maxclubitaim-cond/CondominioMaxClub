@@ -175,7 +175,7 @@ export default function AdvertenciaWhatsApp() {
                                 )}
                                 <p className="flex gap-2 p-4 rounded-2xl bg-amber-50 border border-amber-100 text-sm text-amber-800 font-medium">
                                     <AlertTriangle size={18} className="shrink-0" />
-                                    Todos os participantes vão ler a descrição da infração. Prefira um grupo só da
+                                    Todos os participantes serão notificados e vão ler a descrição da infração. Prefira um grupo só da
                                     administração e não escreva nomes na descrição.
                                 </p>
                             </div>

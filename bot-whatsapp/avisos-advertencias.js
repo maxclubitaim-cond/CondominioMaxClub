@@ -79,7 +79,8 @@ function semPermissao(grupo, eu) {
   return Boolean(participante && !participante.admin);
 }
 
-// Devolve o endereço de envio do WhatsApp, ou lança um erro que aparece no app.
+// Devolve o endereço de envio e quem marcar, ou lança um erro que aparece no app.
+// Em grupo, todos são marcados de forma oculta: recebem a notificação, sem nomes no texto.
 async function resolverDestino(sock, aviso) {
   if (aviso.tipo === "grupo") {
     let grupo;
@@ -87,26 +88,28 @@ async function resolverDestino(sock, aviso) {
     try {
       grupo = await sock.groupMetadata(aviso.destino);
     } catch (err) {
-      throw new Error(`Não foi possível abrir o grupo. Confira se o bot participa dele (${err.message})`);
+      // Sem a lista de participantes, tenta enviar mesmo assim, sem marcar ninguém.
+      console.warn("⚠️ Participantes do grupo não encontrados:", err.message);
+      return { jid: aviso.destino, marcar: [] };
     }
 
     if (semPermissao(grupo, sock.user)) {
       throw new Error("Só administradores escrevem neste grupo, e o bot não é administrador");
     }
 
-    return aviso.destino;
+    return { jid: aviso.destino, marcar: (grupo.participants || []).map((p) => p.id) };
   }
 
   const info = (await sock.onWhatsApp(aviso.destino))?.[0];
 
   if (!info?.exists) throw new Error("Número não encontrado no WhatsApp");
 
-  return info.jid;
+  return { jid: info.jid, marcar: [] };
 }
 
-// estaPronto()        → true quando o WhatsApp está conectado
-// obterSock()         → a conexão atual do Baileys (muda a cada reconexão)
-// enviar(jid, texto)  → envia a mensagem
+// estaPronto()           → true quando o WhatsApp está conectado
+// obterSock()            → a conexão atual do Baileys (muda a cada reconexão)
+// enviar(jid, conteudo)  → envia a mensagem (conteudo no formato do Baileys)
 export function iniciarAvisosAdvertencia({ estaPronto, obterSock, enviar }) {
   const cfg = lerConfig();
 
@@ -146,9 +149,14 @@ export function iniciarAvisosAdvertencia({ estaPronto, obterSock, enviar }) {
     if (enviados.has(aviso.id)) return confirmar(aviso.id);
 
     try {
-      const jid = await comLimite(resolverDestino(obterSock(), aviso));
+      const { jid, marcar } = await comLimite(resolverDestino(obterSock(), aviso));
 
-      await comLimite(enviar(jid, montarTexto(aviso)));
+      try {
+        await comLimite(enviar(jid, { text: montarTexto(aviso), mentions: marcar }));
+      } catch (err) {
+        if (aviso.tipo !== "grupo") throw err;
+        throw new Error(`Falha ao enviar ao grupo. Confira se o bot participa dele (${err.message})`);
+      }
     } catch (err) {
       console.error("❌ Aviso de advertência não enviado:", err.message);
       await chamar("whatsapp_concluir_aviso", { p_id: aviso.id, p_erro: err.message || "Erro desconhecido" });

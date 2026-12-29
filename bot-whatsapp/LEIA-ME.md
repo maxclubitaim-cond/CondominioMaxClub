@@ -43,8 +43,8 @@ No fim do arquivo, logo **antes** de `iniciar().catch(...)`. Não coloque dentro
 iniciarAvisosAdvertencia({
   estaPronto: () => BOT_PRONTO,
   obterSock: () => sock,
-  enviar: async (jid, texto) => {
-    await enviarPeloBot(jid, { text: texto });
+  enviar: async (jid, conteudo) => {
+    await enviarPeloBot(jid, conteudo);
     envios.push(Date.now());
   },
 });
@@ -59,6 +59,9 @@ Advertências mostra o último contato do bot.
 
 Adicione o número do bot ao grupo no WhatsApp. Em até 5 minutos o grupo aparece na aba
 **WhatsApp** do app. Se só administradores puderem escrever no grupo, o bot precisa ser um deles.
+
+O aviso marca todos os participantes de forma oculta: cada um recebe a notificação, sem nomes no
+texto. Se o bot não conseguir a lista de participantes, envia sem marcar.
 
 O bot só envia avisos ao grupo escolhido. Ele continua ignorando as mensagens recebidas de grupos.
 
