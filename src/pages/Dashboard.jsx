@@ -74,6 +74,7 @@ function Dashboard() {
         { icon: <AlertTriangle size={20} />, label: 'Advertências', path: '/dashboard/advertencias', access: ['GESTOR', 'ADM'] },
         { icon: <Users size={20} />, label: 'Usuários', path: '/dashboard/usuarios', access: ['GESTOR', 'ADM'] },
         { icon: <Home size={20} />, label: 'Moradores', path: '/dashboard/moradores', access: ['GESTOR', 'ADM'] },
+        { icon: <ClipboardCheck size={20} />, label: 'Lista de Moradores', path: '/dashboard/lista-moradores', access: ['ADM'] },
     ];
 
     const allowedItems = profile?.perfil ? menuItems.filter(item => item.access.includes(profile.perfil)) : [];

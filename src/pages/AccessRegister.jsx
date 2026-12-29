@@ -63,7 +63,10 @@ function AccessRegister() {
                 p_data_nascimento: dataNascimento
             });
 
-        if (!error && data) {
+        if (!error && data?.erro) {
+            // Dados não conferem com a lista de moradores, ou tentativas demais
+            toast.error(data.erro, { duration: 8000 });
+        } else if (!error && data) {
             setPassword(data.senha_atual);
             setWifiPassword(data.wifi_senha || null); // fallback if exists in the future
         } else {
@@ -112,7 +115,7 @@ function AccessRegister() {
                                 <input
                                     type="text" required
                                     value={nome} onChange={(e) => setNome(e.target.value)}
-                                    placeholder="Responsável pelo acesso"
+                                    placeholder="Nome e sobrenome"
                                     className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-primary/20 outline-none"
                                 />
                             </div>
