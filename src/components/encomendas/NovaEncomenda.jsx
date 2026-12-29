@@ -4,6 +4,7 @@ import imageCompression from 'browser-image-compression';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { normalizarUnidade } from '../../utils/unidades';
+import { enviarAvisosDeEncomenda } from '../../utils/avisosEncomenda';
 import Janela from '../moradores/Janela';
 import { inputCls, labelCls } from '../moradores/cadastro';
 
@@ -77,6 +78,7 @@ export default function NovaEncomenda({ morador, onFechar }) {
             });
             if (error) throw error;
 
+            enviarAvisosDeEncomenda();
             toast.success(`Encomenda registrada para a unidade ${destino}.`);
             onFechar();
         } catch (error) {

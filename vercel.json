@@ -1,4 +1,10 @@
 {
+    "crons": [
+        {
+            "path": "/api/avisar-encomendas",
+            "schedule": "0 12 * * *"
+        }
+    ],
     "rewrites": [
         {
             "source": "/api/(.*)",
