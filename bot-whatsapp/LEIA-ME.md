@@ -1,9 +1,10 @@
 # Avisos de advertência no bot do WhatsApp
 
-O bot busca a fila de avisos no Supabase a cada 30 segundos e envia data, hora e
-descrição ao número cadastrado no app. A conexão sai do Raspberry; nenhuma porta fica aberta.
+O bot busca a fila de avisos no Supabase a cada 30 segundos e envia data, hora,
+descrição, evidência e reincidência (só Sim ou Não) ao número ou grupo configurado. A conexão sai do Raspberry; nenhuma porta fica aberta.
 
-Requisitos: Node 18 ou mais novo e `supabase/fase15_avisos_whatsapp.sql` já rodado no banco.
+Requisitos: Node 18 ou mais novo e, já rodados no banco nesta ordem,
+`supabase/fase15_avisos_whatsapp.sql` e `supabase/fase16_avisos_whatsapp_grupo.sql`.
 
 ## 1. Copiar o módulo
 
@@ -41,9 +42,9 @@ No fim do arquivo, logo **antes** de `iniciar().catch(...)`. Não coloque dentro
 ```js
 iniciarAvisosAdvertencia({
   estaPronto: () => BOT_PRONTO,
-  resolverNumero: async (numero) => (await sock.onWhatsApp(numero))?.[0],
-  enviar: async (jid, texto) => {
-    await enviarPeloBot(jid, { text: texto });
+  obterSock: () => sock,
+  enviar: async (jid, conteudo) => {
+    await enviarPeloBot(jid, conteudo);
     envios.push(Date.now());
   },
 });
@@ -53,5 +54,15 @@ iniciarAvisosAdvertencia({
 
 O log deve mostrar `📣 Avisos de advertência ligados.` No app, a aba **WhatsApp** das
 Advertências mostra o último contato do bot.
+
+## Enviar para um grupo
+
+Adicione o número do bot ao grupo no WhatsApp. Em até 5 minutos o grupo aparece na aba
+**WhatsApp** do app. Se só administradores puderem escrever no grupo, o bot precisa ser um deles.
+
+O aviso marca todos os participantes de forma oculta: cada um recebe a notificação, sem nomes no
+texto. Se o bot não conseguir a lista de participantes, envia sem marcar.
+
+O bot só envia avisos ao grupo escolhido. Ele continua ignorando as mensagens recebidas de grupos.
 
 O módulo cria `avisos-enviados.json`, que evita repetir um aviso se a internet cair logo depois do envio.

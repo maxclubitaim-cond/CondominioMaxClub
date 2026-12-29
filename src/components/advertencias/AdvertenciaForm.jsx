@@ -33,6 +33,8 @@ export default function AdvertenciaForm({ onSubmit, saving, unidades = [] }) {
 
     const galeriaRef = useRef(null);
     const cameraRef = useRef(null);
+    // Salvar de novo os mesmos dados repete o mesmo id, e o banco não grava duas vezes
+    const envioRef = useRef({ conteudo: '', id: '' });
     const fotosRef = useRef(fotos);
     fotosRef.current = fotos;
 
@@ -62,6 +64,7 @@ export default function AdvertenciaForm({ onSubmit, saving, unidades = [] }) {
     const limpar = () => {
         const a = agora();
         fotos.forEach((f) => URL.revokeObjectURL(f.preview));
+        envioRef.current = { conteudo: '', id: '' };
         setUnidade(''); setData(a.data); setHora(a.hora);
         setInfracao(''); setRegimento('');
         setReincidente(false); setLevouMulta(null); setObs(''); setFotos([]);
@@ -74,8 +77,12 @@ export default function AdvertenciaForm({ onSubmit, saving, unidades = [] }) {
         }
         if (reincidente && levouMulta === null) return toast.error('Informe se levou multa ou não.');
 
+        const dados = { unidade, data, hora, infracao, regimento, reincidente, levouMulta: reincidente ? levouMulta : null, obs: reincidente ? obs.trim() : '' };
+        const conteudo = JSON.stringify([dados, fotos.map((f) => f.preview)]);
+        if (envioRef.current.conteudo !== conteudo) envioRef.current = { conteudo, id: crypto.randomUUID() };
+
         const ok = await onSubmit(
-            { unidade, data, hora, infracao, regimento, reincidente, levouMulta: reincidente ? levouMulta : null, obs: reincidente ? obs.trim() : '' },
+            { ...dados, id: envioRef.current.id },
             fotos.map((f) => f.file)
         );
         if (ok) limpar();

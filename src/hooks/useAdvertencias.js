@@ -56,6 +56,7 @@ export function useAdvertencias() {
         }
 
         const { error } = await supabase.from('advertencias').insert({
+            id: dados.id,
             unidade: dados.unidade.trim(),
             data_infracao: dados.data,
             hora_infracao: dados.hora,
@@ -66,7 +67,8 @@ export function useAdvertencias() {
             obs: dados.reincidente && dados.obs ? dados.obs.trim() : null,
             evidencias: paths,
         });
-        if (error) throw error;
+        // 23505 = este id já foi gravado: a tentativa anterior deu certo, só a resposta se perdeu
+        if (error && error.code !== '23505') throw error;
     }, []);
 
     /** Tela 2 — busca por unidade e já devolve URLs assinadas das fotos. */
