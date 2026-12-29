@@ -180,8 +180,8 @@ function ResidentDashboard() {
                         <div className="w-12 h-12 bg-amber-50 text-amber-500 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                             <Package size={24} />
                         </div>
-                        <h3 className="font-bold text-slate-800 text-lg">Minhas Encomendas</h3>
-                        <p className="text-slate-400 text-xs font-medium mt-1">Verifique o que chegou para você.</p>
+                        <h3 className="font-bold text-slate-800 text-lg">Encomendas</h3>
+                        <p className="text-slate-400 text-xs font-medium mt-1">Verifique o que chegou para você e registre recebimentos.</p>
                     </div>
 
                     <div 
