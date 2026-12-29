@@ -15,27 +15,28 @@ export const formatarNumero = (numero) => {
 
 export function useAvisosWhatsApp() {
     const carregar = useCallback(async () => {
-        const [config, bot, avisos] = await Promise.all([
-            supabase.from('whatsapp_config').select('numero, ativo').single(),
+        const [config, bot, grupos, avisos] = await Promise.all([
+            supabase.from('whatsapp_config').select('tipo, numero, grupo_id, ativo').single(),
             supabase.from('whatsapp_bot').select('ultimo_contato').single(),
+            supabase.from('whatsapp_grupos').select('id, nome, participantes, presente').order('nome'),
             supabase
                 .from('whatsapp_avisos')
                 .select('id, criado_em, enviado_em, ultimo_erro, advertencias(unidade)')
                 .order('criado_em', { ascending: false })
                 .limit(10),
         ]);
-        const error = config.error || bot.error || avisos.error;
+        const error = config.error || bot.error || grupos.error || avisos.error;
         if (error) throw error;
-        return { ...config.data, ultimoContato: bot.data.ultimo_contato, avisos: avisos.data };
+        return { ...config.data, ultimoContato: bot.data.ultimo_contato, grupos: grupos.data, avisos: avisos.data };
     }, []);
 
-    const salvar = useCallback(async ({ numero, ativo }) => {
+    const salvar = useCallback(async ({ tipo, numero, grupoId, ativo }) => {
         // .select().single() faz a falta de permissão virar erro, e não um "salvo" falso
         const { error } = await supabase
             .from('whatsapp_config')
-            .update({ numero, ativo })
+            .update({ tipo, numero, grupo_id: grupoId, ativo })
             .eq('id', true)
-            .select('numero')
+            .select('tipo')
             .single();
         if (error) throw error;
     }, []);

@@ -11,6 +11,7 @@ const ARQUIVO_CONFIG = path.join(__dirname, "avisos.env");
 const ARQUIVO_ENVIADOS = path.join(__dirname, "avisos-enviados.json");
 
 const INTERVALO_MS = 30 * 1000;
+const GRUPOS_MS = 5 * 60 * 1000;
 const LIMITE_MS = 60 * 1000;
 
 const espera = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -64,10 +65,49 @@ const montarTexto = (a) =>
     a.infracao,
   ].join("\n");
 
-// estaPronto()            → true quando o WhatsApp está conectado
-// resolverNumero(numero)  → resultado de sock.onWhatsApp para esse número
-// enviar(jid, texto)      → envia a mensagem
-export function iniciarAvisosAdvertencia({ estaPronto, resolverNumero, enviar }) {
+const usuario = (jid) => (jid || "").split("@")[0].split(":")[0];
+
+// Em grupos onde só administradores escrevem, o bot precisa ser um deles.
+function semPermissao(grupo, eu) {
+  if (!grupo.announce) return false;
+
+  const meus = [eu?.id, eu?.lid].map(usuario).filter(Boolean);
+  const participante = (grupo.participants || []).find((p) =>
+    [p.id, p.lid, p.phoneNumber].some((x) => x && meus.includes(usuario(x)))
+  );
+
+  return Boolean(participante && !participante.admin);
+}
+
+// Devolve o endereço de envio do WhatsApp, ou lança um erro que aparece no app.
+async function resolverDestino(sock, aviso) {
+  if (aviso.tipo === "grupo") {
+    let grupo;
+
+    try {
+      grupo = await sock.groupMetadata(aviso.destino);
+    } catch (err) {
+      throw new Error(`Não foi possível abrir o grupo. Confira se o bot participa dele (${err.message})`);
+    }
+
+    if (semPermissao(grupo, sock.user)) {
+      throw new Error("Só administradores escrevem neste grupo, e o bot não é administrador");
+    }
+
+    return aviso.destino;
+  }
+
+  const info = (await sock.onWhatsApp(aviso.destino))?.[0];
+
+  if (!info?.exists) throw new Error("Número não encontrado no WhatsApp");
+
+  return info.jid;
+}
+
+// estaPronto()        → true quando o WhatsApp está conectado
+// obterSock()         → a conexão atual do Baileys (muda a cada reconexão)
+// enviar(jid, texto)  → envia a mensagem
+export function iniciarAvisosAdvertencia({ estaPronto, obterSock, enviar }) {
   const cfg = lerConfig();
 
   if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || !cfg.AVISOS_TOKEN) {
@@ -77,6 +117,7 @@ export function iniciarAvisosAdvertencia({ estaPronto, resolverNumero, enviar })
 
   const enviados = lerEnviados();
   let erroAnterior = "";
+  let ultimosGrupos = 0;
 
   async function chamar(funcao, corpo) {
     const url = `${cfg.SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/rpc/${funcao}`;
@@ -105,10 +146,9 @@ export function iniciarAvisosAdvertencia({ estaPronto, resolverNumero, enviar })
     if (enviados.has(aviso.id)) return confirmar(aviso.id);
 
     try {
-      const info = await comLimite(resolverNumero(aviso.numero));
-      if (!info?.exists) throw new Error("Número não encontrado no WhatsApp");
+      const jid = await comLimite(resolverDestino(obterSock(), aviso));
 
-      await comLimite(enviar(info.jid, montarTexto(aviso)));
+      await comLimite(enviar(jid, montarTexto(aviso)));
     } catch (err) {
       console.error("❌ Aviso de advertência não enviado:", err.message);
       await chamar("whatsapp_concluir_aviso", { p_id: aviso.id, p_erro: err.message || "Erro desconhecido" });
@@ -123,8 +163,33 @@ export function iniciarAvisosAdvertencia({ estaPronto, resolverNumero, enviar })
     await confirmar(aviso.id);
   }
 
+  // Informa ao app de quais grupos o bot participa, para o gestor escolher na tela.
+  // Uma falha aqui não atrapalha o envio dos avisos.
+  async function informarGrupos() {
+    if (Date.now() - ultimosGrupos < GRUPOS_MS) return;
+    ultimosGrupos = Date.now();
+
+    try {
+      const todos = Object.values(await comLimite(obterSock().groupFetchAllParticipating()));
+
+      await chamar("whatsapp_informar_grupos", {
+        p_grupos: todos
+          .filter((g) => !g.isCommunity) // a comunidade em si não recebe mensagens
+          .map((g) => ({
+            id: g.id,
+            nome: g.subject || "",
+            participantes: g.participants?.length || g.size || null,
+          })),
+      });
+    } catch (err) {
+      console.error("❌ Lista de grupos não atualizada:", err.message);
+    }
+  }
+
   async function ciclo() {
     if (!estaPronto()) return;
+
+    await informarGrupos();
 
     for (const id of [...enviados]) await confirmar(id);
 

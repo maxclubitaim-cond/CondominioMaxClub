@@ -6,6 +6,10 @@ import { useAvisosWhatsApp, normalizarNumero, formatarNumero } from '../../hooks
 
 const BOT_ATIVO_MS = 3 * 60 * 1000; // o bot consulta a fila a cada 30 s
 
+const inputCls =
+    'w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 font-medium outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10';
+const labelCls = 'block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2';
+
 const dataHora = (iso) =>
     new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -21,7 +25,9 @@ export default function AdvertenciaWhatsApp() {
     const [erro, setErro] = useState('');
     const [carregando, setCarregando] = useState(true);
     const [salvando, setSalvando] = useState(false);
+    const [tipo, setTipo] = useState('numero'); // 'numero' | 'grupo'
     const [numero, setNumero] = useState('');
+    const [grupoId, setGrupoId] = useState('');
     const [ativo, setAtivo] = useState(false);
 
     // Atualizar a lista não apaga o que está sendo digitado no formulário
@@ -32,7 +38,9 @@ export default function AdvertenciaWhatsApp() {
             setDados(d);
             setErro('');
             if (preencherFormulario) {
+                setTipo(d.tipo);
                 setNumero(formatarNumero(d.numero));
+                setGrupoId(d.grupo_id ?? '');
                 setAtivo(d.ativo);
             }
         } catch (err) {
@@ -51,11 +59,12 @@ export default function AdvertenciaWhatsApp() {
         e.preventDefault();
         const limpo = normalizarNumero(numero);
         if (numero.trim() && !limpo) return toast.error('Número inválido. Use DDD + telefone.');
-        if (ativo && !limpo) return toast.error('Informe o número para ligar os avisos.');
+        if (ativo && tipo === 'numero' && !limpo) return toast.error('Informe o número para ligar os avisos.');
+        if (ativo && tipo === 'grupo' && !grupoId) return toast.error('Escolha o grupo para ligar os avisos.');
 
         setSalvando(true);
         try {
-            await salvar({ numero: limpo, ativo });
+            await salvar({ tipo, numero: limpo, grupoId: grupoId || null, ativo });
             toast.success('Configuração salva!');
             await atualizar(true);
         } catch (err) {
@@ -65,6 +74,10 @@ export default function AdvertenciaWhatsApp() {
             setSalvando(false);
         }
     };
+
+    // Grupos de que o bot participa, mais o escolhido, mesmo que o bot já tenha saído dele
+    const grupos = (dados?.grupos ?? []).filter((g) => g.presente || g.id === grupoId);
+    const grupo = grupos.find((g) => g.id === grupoId);
 
     const contato = dados?.ultimoContato;
     const botAtivo = contato && Date.now() - new Date(contato).getTime() < BOT_ATIVO_MS;
@@ -91,7 +104,7 @@ export default function AdvertenciaWhatsApp() {
                             <div>
                                 <h2 className="text-lg font-bold text-slate-800">Aviso por WhatsApp</h2>
                                 <p className="text-sm text-slate-500">
-                                    Cada advertência nova envia data, hora e descrição da infração a este número.
+                                    Cada advertência nova envia data, hora e descrição da infração ao destino escolhido.
                                 </p>
                             </div>
                             <button
@@ -103,17 +116,70 @@ export default function AdvertenciaWhatsApp() {
                             </button>
                         </div>
 
-                        <div>
-                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2" htmlFor="zap-numero">
-                                Número que recebe os avisos
-                            </label>
-                            <input
-                                id="zap-numero" type="tel" inputMode="tel" autoComplete="off" placeholder="(11) 90000-0000"
-                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 font-medium outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
-                                value={numero} onChange={(e) => setNumero(e.target.value)}
-                            />
-                            <p className="mt-2 text-sm text-slate-500">Deve ser diferente do número usado pelo bot.</p>
+                        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Enviar para">
+                            {[['numero', 'Um número'], ['grupo', 'Um grupo']].map(([valor, rotulo]) => (
+                                <button
+                                    key={valor} type="button" role="radio" aria-checked={tipo === valor}
+                                    onClick={() => setTipo(valor)}
+                                    className={`py-3 rounded-xl font-bold border transition ${
+                                        tipo === valor
+                                            ? 'bg-slate-800 border-slate-800 text-white'
+                                            : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    {rotulo}
+                                </button>
+                            ))}
                         </div>
+
+                        {tipo === 'numero' ? (
+                            <div>
+                                <label className={labelCls} htmlFor="zap-numero">Número que recebe os avisos</label>
+                                <input
+                                    id="zap-numero" type="tel" inputMode="tel" autoComplete="off" placeholder="(11) 90000-0000"
+                                    className={inputCls}
+                                    value={numero} onChange={(e) => setNumero(e.target.value)}
+                                />
+                                <p className="mt-2 text-sm text-slate-500">Deve ser diferente do número usado pelo bot.</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                <div>
+                                    <label className={labelCls} htmlFor="zap-grupo">Grupo que recebe os avisos</label>
+                                    <select
+                                        id="zap-grupo" className={inputCls}
+                                        value={grupoId} onChange={(e) => setGrupoId(e.target.value)}
+                                    >
+                                        <option value="">Escolha o grupo</option>
+                                        {grupos.map((g) => (
+                                            <option key={g.id} value={g.id}>
+                                                {g.nome}{g.participantes ? ` (${g.participantes} participantes)` : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <p className="mt-2 text-sm text-slate-500">
+                                        Só aparecem os grupos de que o bot participa. Adicione o número do bot ao grupo,
+                                        espere até 5 minutos e atualize a lista.
+                                    </p>
+                                    <button
+                                        type="button" onClick={() => atualizar(false)} disabled={carregando}
+                                        className="mt-1 text-sm font-bold text-amber-600 hover:underline disabled:opacity-60"
+                                    >
+                                        Atualizar lista
+                                    </button>
+                                </div>
+                                {grupo && !grupo.presente && (
+                                    <p role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-100 text-sm text-red-600 font-medium">
+                                        O bot não participa mais deste grupo. Os avisos não vão chegar.
+                                    </p>
+                                )}
+                                <p className="flex gap-2 p-4 rounded-2xl bg-amber-50 border border-amber-100 text-sm text-amber-800 font-medium">
+                                    <AlertTriangle size={18} className="shrink-0" />
+                                    Todos os participantes vão ler a descrição da infração. Prefira um grupo só da
+                                    administração e não escreva nomes na descrição.
+                                </p>
+                            </div>
+                        )}
 
                         <button
                             type="submit" disabled={salvando}
