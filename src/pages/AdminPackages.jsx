@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { Package, Search, Plus, CheckCircle, Clock, Info, PackageCheck, PackageOpen, Check, Trash2, Image } from 'lucide-react';
 import { formatDate } from '../utils/dateUtils';
 import { normalizarUnidade } from '../utils/unidades';
+import { enviarAvisosDeEncomenda } from '../utils/avisosEncomenda';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import ImagePreviewModal from '../components/common/ImagePreviewModal';
@@ -104,6 +105,7 @@ function AdminPackages() {
 
             if (error) throw error;
 
+            enviarAvisosDeEncomenda();
             toast.success('Encomenda registrada com sucesso!');
             setIsAddModalOpen(false);
             setUnidade('');

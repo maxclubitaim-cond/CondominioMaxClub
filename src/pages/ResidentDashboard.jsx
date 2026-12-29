@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Package, Store, MessageSquare, MapPin, Clock, Lock, Key, X, Loader2, CheckCircle2, AlertCircle, Plus, Image } from 'lucide-react';
+import { LogOut, Package, Store, MessageSquare, MapPin, Clock, Lock, Key, X, Loader2, CheckCircle2, AlertCircle, Plus, Image, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { formatDate } from '../utils/dateUtils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import NovaEncomenda from '../components/encomendas/NovaEncomenda';
+import EmailsAviso from '../components/encomendas/EmailsAviso';
 import ImagePreviewModal from '../components/common/ImagePreviewModal';
 
 function ResidentDashboard() {
@@ -17,6 +18,7 @@ function ResidentDashboard() {
     const [erroEncomendas, setErroEncomendas] = useState(false);
     const [comVizinhos, setComVizinhos] = useState({}); // id da encomenda -> { recebida_por_unidade, observacao, tem_foto }
     const [novaEncomenda, setNovaEncomenda] = useState(false);
+    const [emailsAviso, setEmailsAviso] = useState(false);
     const [fotoAberta, setFotoAberta] = useState(null);
     const [destaque, setDestaque] = useState(false);
     const secaoEncomendas = useRef(null);
@@ -259,12 +261,20 @@ function ResidentDashboard() {
                                 </span>
                             )}
                         </h3>
-                        <button
-                            onClick={() => setNovaEncomenda(true)}
-                            className="bg-primary text-white text-xs font-bold uppercase tracking-widest px-5 py-3 rounded-xl hover:bg-blue-600 transition-colors flex items-center gap-2"
-                        >
-                            <Plus size={16} /> Nova encomenda
-                        </button>
+                        <div className="flex flex-wrap gap-3">
+                            <button
+                                onClick={() => setEmailsAviso(true)}
+                                className="bg-white text-slate-600 border border-slate-200 text-xs font-bold uppercase tracking-widest px-5 py-3 rounded-xl hover:border-primary hover:text-primary transition-colors flex items-center gap-2"
+                            >
+                                <Mail size={16} /> E-mails para aviso
+                            </button>
+                            <button
+                                onClick={() => setNovaEncomenda(true)}
+                                className="bg-primary text-white text-xs font-bold uppercase tracking-widest px-5 py-3 rounded-xl hover:bg-blue-600 transition-colors flex items-center gap-2"
+                            >
+                                <Plus size={16} /> Nova encomenda
+                            </button>
+                        </div>
                     </div>
 
                     {loading ? (
@@ -340,6 +350,7 @@ function ResidentDashboard() {
             </main>
 
             {novaEncomenda && <NovaEncomenda morador={morador} onFechar={() => setNovaEncomenda(false)} />}
+            {emailsAviso && <EmailsAviso morador={morador} onFechar={() => setEmailsAviso(false)} />}
             <ImagePreviewModal url={fotoAberta} onClose={() => setFotoAberta(null)} />
 
             {/* Modal de Troca de Senha */}
