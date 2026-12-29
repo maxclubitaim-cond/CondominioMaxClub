@@ -1,7 +1,7 @@
 # Avisos de advertência no bot do WhatsApp
 
-O bot busca a fila de avisos no Supabase a cada 30 segundos e envia data, hora e
-descrição ao número ou grupo escolhido no app. A conexão sai do Raspberry; nenhuma porta fica aberta.
+O bot busca a fila de avisos no Supabase a cada 30 segundos e envia data, hora,
+descrição, evidência e reincidência (só Sim ou Não) ao número ou grupo configurado. A conexão sai do Raspberry; nenhuma porta fica aberta.
 
 Requisitos: Node 18 ou mais novo e, já rodados no banco nesta ordem,
 `supabase/fase15_avisos_whatsapp.sql` e `supabase/fase16_avisos_whatsapp_grupo.sql`.

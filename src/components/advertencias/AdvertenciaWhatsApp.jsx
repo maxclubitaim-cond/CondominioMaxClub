@@ -104,7 +104,7 @@ export default function AdvertenciaWhatsApp() {
                             <div>
                                 <h2 className="text-lg font-bold text-slate-800">Aviso por WhatsApp</h2>
                                 <p className="text-sm text-slate-500">
-                                    Cada advertência nova envia data, hora e descrição da infração ao destino escolhido.
+                                    Cada advertência nova envia data, hora, descrição, evidência (sim ou não) e reincidente (sim ou não) ao destino escolhido.
                                 </p>
                             </div>
                             <button

@@ -1,26 +1,25 @@
 -- ==================================================
--- FASE 16: Avisos de advertência em um grupo do WhatsApp
+-- FASE 16: Avisos de advertência em um grupo do WhatsApp,
+--          com evidência e reincidência (só Sim ou Não)
 -- ==================================================
 -- Rodar depois da fase 15. O número cadastrado e o token do bot continuam valendo.
+-- Pode rodar de novo sem problema: não apaga a configuração nem reenvia avisos.
 --
 -- O bot informa de quais grupos participa, e o app mostra a lista para escolher.
 
 BEGIN;
 
--- 0. Travas
+-- 0. Trava
 DO $$
 BEGIN
     IF to_regclass('public.whatsapp_config') IS NULL THEN
         RAISE EXCEPTION 'Rode antes o arquivo fase15_avisos_whatsapp.sql. Nada foi alterado.';
     END IF;
-    IF to_regclass('public.whatsapp_grupos') IS NOT NULL THEN
-        RAISE EXCEPTION 'A opção de grupo já existe neste banco. Nada foi alterado.';
-    END IF;
 END;
 $$;
 
 -- 1. Grupos informados pelo bot
-CREATE TABLE public.whatsapp_grupos (
+CREATE TABLE IF NOT EXISTS public.whatsapp_grupos (
     id TEXT PRIMARY KEY CHECK (id ~ '^[0-9-]+@g\.us$'),
     nome TEXT NOT NULL,
     participantes INTEGER,
@@ -31,14 +30,15 @@ ALTER TABLE public.whatsapp_grupos ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.whatsapp_grupos FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.whatsapp_grupos TO authenticated;
 
+DROP POLICY IF EXISTS whatsapp_grupos_select ON public.whatsapp_grupos;
 CREATE POLICY whatsapp_grupos_select
 ON public.whatsapp_grupos FOR SELECT TO authenticated
 USING (public.perfil_atual() IN ('GESTOR', 'ADM'));
 
 -- 2. Destino dos avisos: número ou grupo
 ALTER TABLE public.whatsapp_config
-    ADD COLUMN tipo TEXT NOT NULL DEFAULT 'numero' CHECK (tipo IN ('numero', 'grupo')),
-    ADD COLUMN grupo_id TEXT REFERENCES public.whatsapp_grupos(id),
+    ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'numero' CHECK (tipo IN ('numero', 'grupo')),
+    ADD COLUMN IF NOT EXISTS grupo_id TEXT REFERENCES public.whatsapp_grupos(id),
     DROP CONSTRAINT whatsapp_config_ativo_ok,
     ADD CONSTRAINT whatsapp_config_ativo_ok CHECK (
         NOT ativo
@@ -50,7 +50,7 @@ GRANT UPDATE (tipo, grupo_id) ON public.whatsapp_config TO authenticated;
 
 -- 3. Bot: informa a lista atual de grupos
 -- p_grupos: [{"id": "...@g.us", "nome": "...", "participantes": 10}]
-CREATE FUNCTION public.whatsapp_informar_grupos(p_token TEXT, p_grupos JSONB)
+CREATE OR REPLACE FUNCTION public.whatsapp_informar_grupos(p_token TEXT, p_grupos JSONB)
 RETURNS VOID AS $$
 BEGIN
     PERFORM public.whatsapp_conferir_token(p_token);
@@ -72,12 +72,17 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
--- 4. Bot: pega os avisos, agora com o destino escolhido.
+-- 4. Bot: pega os avisos, com o destino escolhido.
+-- Evidência e reincidência saem só como verdadeiro ou falso: nenhum caminho de foto,
+-- multa ou observação chega ao bot.
 -- As colunas de retorno mudaram, então a função é recriada.
-DROP FUNCTION public.whatsapp_pegar_avisos(TEXT);
+DROP FUNCTION IF EXISTS public.whatsapp_pegar_avisos(TEXT);
 
 CREATE FUNCTION public.whatsapp_pegar_avisos(p_token TEXT)
-RETURNS TABLE (id UUID, tipo TEXT, destino TEXT, data TEXT, hora TEXT, infracao TEXT) AS $$
+RETURNS TABLE (
+    id UUID, tipo TEXT, destino TEXT, data TEXT, hora TEXT, infracao TEXT,
+    evidencia BOOLEAN, reincidente BOOLEAN
+) AS $$
 BEGIN
     PERFORM public.whatsapp_conferir_token(p_token);
 
@@ -105,7 +110,9 @@ BEGIN
            CASE c.tipo WHEN 'grupo' THEN c.grupo_id ELSE c.numero END,
            to_char(a.data_infracao, 'DD/MM/YYYY'),
            to_char(a.hora_infracao, 'HH24:MI'),
-           a.infracao
+           a.infracao,
+           COALESCE(a.evidencias, '[]'::jsonb) NOT IN ('[]'::jsonb, 'null'::jsonb),
+           COALESCE(a.reincidente, FALSE)
     FROM reservados r
     JOIN public.advertencias a ON a.id = r.advertencia_id
     CROSS JOIN public.whatsapp_config c

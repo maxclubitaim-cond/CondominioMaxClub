@@ -55,6 +55,8 @@ function comLimite(promessa) {
   return Promise.race([promessa, limite]).finally(() => clearTimeout(timer));
 }
 
+const simOuNao = (valor) => (valor ? "Sim" : "Não");
+
 const montarTexto = (a) =>
   [
     "⚠️ *Nova advertência registrada*",
@@ -64,6 +66,9 @@ const montarTexto = (a) =>
     "",
     "📝 *Descrição da infração:*",
     a.infracao,
+    "",
+    `📷 *Evidência:* ${simOuNao(a.evidencia)}`,
+    `🔁 *Reincidente:* ${simOuNao(a.reincidente)}`,
   ].join("\n");
 
 const usuario = (jid) => (jid || "").split("@")[0].split(":")[0];
