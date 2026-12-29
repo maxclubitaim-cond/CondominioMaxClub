@@ -1,24 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { supabaseAdminAuth } from '../lib/supabaseAdmin';
 import { useAuth } from '../context/AuthContext';
 import { Navigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Loader2, Search, Home, Plus, KeyRound, AlertCircle, X, ShieldAlert, Key, Trash2 } from 'lucide-react';
+import { Users, Loader2, Search, Home, Plus, AlertCircle, ShieldAlert, Key, Trash2, Pencil, Unlock } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Pagination from '../components/common/Pagination';
+import ConferenciaAcesso from '../components/moradores/ConferenciaAcesso';
+import Janela from '../components/moradores/Janela';
+import EditarUnidade from '../components/moradores/EditarUnidade';
+import { chamar } from '../components/moradores/cadastro';
+
+const semAcento = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function AdminResidents() {
     const { profile } = useAuth();
+    const adm = profile?.perfil === 'ADM'; // só o ADM vê e edita os nomes
     const [moradores, setMoradores] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
-    const [isCreating, setIsCreating] = useState(false);
-    const [newUnidade, setNewUnidade] = useState('');
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [emEdicao, setEmEdicao] = useState(null); // { morador } ou {} para unidade nova
     const [itemToReset, setItemToReset] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
+    const [itemToGrant, setItemToGrant] = useState(null);
     const ITEMS_PER_PAGE = 10;
 
     // Bloqueia acesso de quem não é GESTOR ou ADM
@@ -35,44 +40,46 @@ function AdminResidents() {
     }, [searchTerm]);
 
     async function fetchMoradores() {
-        setLoading(true);
+        if (adm) {
+            try {
+                setMoradores(await chamar('cadastro_moradores_listar') || []);
+                setLoading(false);
+                return;
+            } catch (error) {
+                toast.error(`Os nomes não foram carregados: ${error.message}`);
+            }
+        }
+
+        // GESTOR, ou ADM sem os nomes: só as unidades com acesso ao portal
         const { data, error } = await supabase
             .from('moradores_auth')
-            .select('*')
+            .select('unidade, primeiro_acesso')
             .order('unidade');
 
         if (error) {
             toast.error('Erro ao carregar moradores.');
         } else {
-            setMoradores(data || []);
+            setMoradores((data || []).map((m) => ({ ...m, nomes: [], tem_acesso: true })));
         }
         setLoading(false);
     }
 
-    const handleCreateResident = async (e) => {
-        e.preventDefault();
-        if (!newUnidade.trim()) return;
+    const criarAcesso = async (unidade) => {
+        const { error } = await supabase.rpc('criar_morador_interno', { p_unidade: unidade, p_senha: 'maxclub123' });
+        if (error) {
+            throw new Error(error.code === '23505' ? 'esta unidade já tem acesso ao portal.' : error.message);
+        }
+    };
 
-        setIsSubmitting(true);
-        const unidadeLimpa = newUnidade.trim();
-
+    const confirmGrantAccess = async () => {
         try {
-            const { error } = await supabase.rpc('criar_morador_interno', {
-                p_unidade: unidadeLimpa,
-                p_senha: 'maxclub123'
-            });
-
-            if (error) throw error;
-
-            toast.success(`Unidade ${unidadeLimpa} cadastrada com sucesso!`);
-            setIsCreating(false);
-            setNewUnidade('');
+            await criarAcesso(itemToGrant);
+            toast.success(`Acesso da unidade ${itemToGrant} liberado!`);
             fetchMoradores();
         } catch (error) {
-            console.error(error);
-            toast.error(error.message || 'Erro ao cadastrar unidade. Pode já existir.');
+            toast.error(`Não foi possível liberar: ${error.message}`);
         } finally {
-            setIsSubmitting(false);
+            setItemToGrant(null);
         }
     };
 
@@ -120,7 +127,7 @@ function AdminResidents() {
     };
 
     const filteredMoradores = moradores.filter(m =>
-        m.unidade.toLowerCase().includes(searchTerm.toLowerCase())
+        [m.unidade, ...m.nomes].some(t => semAcento(t).includes(semAcento(searchTerm.trim())))
     );
 
     const totalPages = Math.ceil(filteredMoradores.length / ITEMS_PER_PAGE);
@@ -131,82 +138,38 @@ function AdminResidents() {
             <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-4 md:px-0">
                 <div>
                     <h1 className="text-xl md:text-2xl font-bold text-slate-900">Gestão de Moradores</h1>
-                    <p className="text-slate-500 text-xs md:sm font-medium">Cadastre unidades e gerencie os acessos do portal.</p>
+                    <p className="text-slate-500 text-xs md:sm font-medium">{adm ? 'Unidades, nomes dos moradores e acessos do portal.' : 'Cadastre unidades e gerencie os acessos do portal.'}</p>
                 </div>
-                <div className="flex flex-col md:flex-row gap-4 w-full md:w-auto">
+                <div className="flex flex-col md:flex-row md:items-center gap-4 w-full md:w-auto">
                     <div className="relative w-full md:w-72">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                         <input
                             type="text"
-                            placeholder="Buscar unidade..."
+                            placeholder={adm ? 'Buscar unidade ou nome...' : 'Buscar unidade...'}
                             className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium text-sm"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
                     <button
-                        onClick={() => setIsCreating(true)}
+                        onClick={() => setEmEdicao({})}
                         className="bg-primary text-white font-bold px-6 py-3 rounded-2xl shadow-lg shadow-primary/20 hover:bg-blue-600 transition-all flex items-center justify-center gap-2"
                     >
                         <Plus size={20} />
-                        <span>Nova Unidade</span>
+                        <span className="whitespace-nowrap">Nova Unidade</span>
                     </button>
                 </div>
             </header>
 
-            {/* Modal de Criação */}
-            <AnimatePresence>
-                {isCreating && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.95 }}
-                            className="bg-white rounded-[2rem] w-full max-w-md overflow-hidden shadow-2xl border border-slate-100"
-                        >
-                            <div className="p-6 md:p-8">
-                                <div className="flex items-center justify-between mb-6">
-                                    <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                                        <Home className="text-primary w-6 h-6" />
-                                    </div>
-                                    <button 
-                                        onClick={() => setIsCreating(false)}
-                                        className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl transition-all"
-                                    >
-                                        <X size={20} />
-                                    </button>
-                                </div>
-                                
-                                <h3 className="text-xl font-bold text-slate-900 mb-2">Cadastrar Unidade</h3>
-                                <p className="text-sm text-slate-500 mb-6">A unidade será criada com a senha padrão <strong>maxclub123</strong> e o morador precisará trocá-la no primeiro acesso.</p>
-                                
-                                <form onSubmit={handleCreateResident} className="space-y-6">
-                                    <div className="group/field">
-                                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 px-1">Número da Unidade</label>
-                                        <input
-                                            type="text"
-                                            value={newUnidade}
-                                            onChange={(e) => setNewUnidade(e.target.value)}
-                                            className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-primary/5 focus:border-primary/20 outline-none transition-all font-bold text-slate-900"
-                                            placeholder="Ex: 101, 204B, etc"
-                                            required
-                                            autoFocus
-                                        />
-                                    </div>
-                                    
-                                    <button
-                                        type="submit"
-                                        disabled={isSubmitting || !newUnidade.trim()}
-                                        className="w-full bg-primary text-white font-bold py-4 rounded-2xl shadow-xl shadow-primary/20 hover:bg-blue-600 disabled:opacity-50 transition-all flex items-center justify-center gap-2 uppercase tracking-widest text-xs"
-                                    >
-                                        {isSubmitting ? <Loader2 className="animate-spin" size={18} /> : 'Confirmar Cadastro'}
-                                    </button>
-                                </form>
-                            </div>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
+            {adm && <ConferenciaAcesso />}
+
+            {emEdicao && (
+                <EditarUnidade
+                    morador={emEdicao.morador} comNomes={adm} onCriarAcesso={criarAcesso}
+                    onFechar={() => setEmEdicao(null)}
+                    onSalvo={() => { setEmEdicao(null); fetchMoradores(); }}
+                />
+            )}
 
             <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
                 {loading ? (
@@ -219,9 +182,8 @@ function AdminResidents() {
                         <table className="w-full text-left">
                             <thead>
                                 <tr className="text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-50 bg-slate-50/50">
-                                    <th className="px-6 py-5">Unidade / Nome</th>
-                                    <th className="px-6 py-5 hidden md:table-cell">E-mail de Acesso</th>
-                                    <th className="px-6 py-5">Status</th>
+                                    <th className="px-6 py-5">{adm ? 'Unidade / Moradores' : 'Unidade'}</th>
+                                    <th className="px-6 py-5">Portal</th>
                                     <th className="px-6 py-5 text-right">Ações</th>
                                 </tr>
                             </thead>
@@ -235,14 +197,20 @@ function AdminResidents() {
                                                 </div>
                                                 <div>
                                                     <div className="font-bold text-slate-700">Unidade {morador.unidade}</div>
+                                                    {adm && (
+                                                        <div className={morador.nomes.length ? 'text-slate-500' : 'text-slate-400 italic'}>
+                                                            {morador.nomes.join(', ') || 'Sem nome'}
+                                                        </div>
+                                                    )}
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 text-slate-500 font-medium hidden md:table-cell">
-                                            -
-                                        </td>
                                         <td className="px-6 py-4">
-                                            {morador.primeiro_acesso ? (
+                                            {!morador.tem_acesso ? (
+                                                <span className="inline-flex px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-slate-50 text-slate-400 border border-slate-100">
+                                                    Sem acesso
+                                                </span>
+                                            ) : morador.primeiro_acesso ? (
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-amber-50 text-amber-600 border border-amber-100">
                                                     <AlertCircle size={12} /> Primeiro Acesso
                                                 </span>
@@ -254,6 +222,24 @@ function AdminResidents() {
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex items-center justify-end gap-2">
+                                                {adm && (
+                                                    <button
+                                                        onClick={() => setEmEdicao({ morador })}
+                                                        className="p-2.5 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-xl transition-all"
+                                                        title="Editar moradores"
+                                                    >
+                                                        <Pencil size={18} />
+                                                    </button>
+                                                )}
+                                                {!morador.tem_acesso ? (
+                                                    <button
+                                                        onClick={() => setItemToGrant(morador.unidade)}
+                                                        className="p-2.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all"
+                                                        title="Liberar acesso ao portal"
+                                                    >
+                                                        <Unlock size={18} />
+                                                    </button>
+                                                ) : (<>
                                                 <button
                                                     onClick={() => setItemToReset(morador.unidade)}
                                                     className="p-2.5 text-slate-400 hover:text-amber-500 hover:bg-amber-50 rounded-xl transition-all"
@@ -268,6 +254,7 @@ function AdminResidents() {
                                                 >
                                                     <Trash2 size={18} />
                                                 </button>
+                                                </>)}
                                             </div>
                                         </td>
                                     </tr>
@@ -336,6 +323,17 @@ function AdminResidents() {
                 )}
             </AnimatePresence>
 
+            {/* Liberar acesso */}
+            {itemToGrant && (
+                <Janela titulo={`Liberar acesso da unidade ${itemToGrant}`} onFechar={() => setItemToGrant(null)}>
+                    <p className="text-sm text-slate-500">
+                        A unidade poderá entrar no portal com a senha padrão <strong>maxclub123</strong>, que o morador troca no
+                        primeiro acesso. Libere só quando ele for entrar, porque a senha padrão é a mesma para todos.
+                    </p>
+                    <button onClick={confirmGrantAccess} className="w-full bg-primary text-white font-bold py-4 rounded-2xl">Liberar acesso</button>
+                </Janela>
+            )}
+
             {/* Delete Modal */}
             <AnimatePresence>
                 {itemToDelete && (
@@ -356,9 +354,9 @@ function AdminResidents() {
                             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
                                 <Trash2 className="text-red-500 w-8 h-8" />
                             </div>
-                            <h3 className="text-2xl font-bold text-center text-slate-800 mb-2">Excluir Unidade</h3>
+                            <h3 className="text-2xl font-bold text-center text-slate-800 mb-2">Excluir Acesso ao Portal</h3>
                             <p className="text-slate-500 text-center font-medium mb-8">
-                                ATENÇÃO: Tem certeza que deseja EXCLUIR o acesso da unidade {itemToDelete}?
+                                ATENÇÃO: Tem certeza que deseja EXCLUIR o acesso da unidade {itemToDelete}? Os nomes do cadastro continuam.
                             </p>
                             <div className="flex flex-col gap-3">
                                 <button onClick={confirmDeleteResident} className="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-red-500/20">Confirmar Exclusão</button>

@@ -94,7 +94,7 @@ function AdminAccessHistory() {
                 unidade: r.unidade,
                 local: r.locais?.nome || 'Local',
                 data_uso: r.data_uso,
-                status: r.nome_morador + (r.conferencia === 'NOME_FORA_DA_LISTA' ? ' (nome fora da lista)' : '')
+                status: r.nome_morador + (r.conferencia === 'NOME_FORA_DA_LISTA' ? ' (nome fora do cadastro)' : '')
             }));
 
             await PdfService.generateModuleReport('Histórico de Acessos', reportData, { start: startDate, end: endDate });
@@ -278,7 +278,7 @@ function AdminAccessHistory() {
                                                 <span className="text-slate-700 font-black text-[10px] md:text-sm">{reg.unidade}</span>
                                             </div>
                                             {reg.conferencia === 'NOME_FORA_DA_LISTA' && (
-                                                <span className="block mt-1 text-[10px] font-bold text-amber-600">Nome fora da lista</span>
+                                                <span className="block mt-1 text-[10px] font-bold text-amber-600">Nome fora do cadastro</span>
                                             )}
                                         </td>
                                         <td className="px-4 md:p-8 py-4 hidden sm:table-cell">

@@ -64,7 +64,7 @@ function AccessRegister() {
             });
 
         if (!error && data?.erro) {
-            // Dados não conferem com a lista de moradores, ou tentativas demais
+            // Dados não conferem com a cadastro de moradores, ou tentativas demais
             toast.error(data.erro, { duration: 8000 });
         } else if (!error && data) {
             setPassword(data.senha_atual);
