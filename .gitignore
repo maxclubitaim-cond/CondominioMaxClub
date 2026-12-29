@@ -37,3 +37,7 @@ dist-ssr
 .gemini
 brain
 tmp
+
+# Bot do WhatsApp (dados locais)
+avisos-enviados.json
+auth_baileys/
