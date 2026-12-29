@@ -40,8 +40,7 @@ import AdminPackages from './pages/AdminPackages';
 import ResidentDashboard from './pages/ResidentDashboard';
 import ResidentLogin from './pages/ResidentLogin';
 import FirstAccess from './pages/FirstAccess';
-import AdminResidents from './pages/AdminResidents';
-import AdminListaMoradores from './pages/AdminListaMoradores';
+import AdminMoradores from './pages/AdminMoradores';
 import ResidentClassificados from './pages/ResidentClassificados';
 import PublicClassificados from './pages/PublicClassificados';
 import ResidentEntrepreneurs from './pages/ResidentEntrepreneurs';
@@ -184,7 +183,7 @@ function AppContent() {
                     <Route path="ronda" element={<PageWrapper><AdminRonda /></PageWrapper>} />
                     <Route path="ronda/locais" element={<ProtectedRoute allowedProfiles={['GESTOR', 'ADM']}><PageWrapper><AdminLocaisRonda /></PageWrapper></ProtectedRoute>} />
                     <Route path="ronda/qr-codes" element={<ProtectedRoute allowedProfiles={['GESTOR', 'ADM']}><PageWrapper><AdminRondaQRCodes /></PageWrapper></ProtectedRoute>} />
-                    <Route path="lista-moradores" element={<ProtectedRoute allowedProfiles={['ADM']}><PageWrapper><AdminListaMoradores /></PageWrapper></ProtectedRoute>} />
+                    <Route path="lista-moradores" element={<Navigate to="/dashboard/moradores?aba=lista" replace />} />
                     <Route
                         path="usuarios"
                         element={
@@ -197,7 +196,7 @@ function AppContent() {
                         path="moradores"
                         element={
                             <ProtectedRoute allowedProfiles={['GESTOR', 'ADM']}>
-                                <PageWrapper><AdminResidents /></PageWrapper>
+                                <PageWrapper><AdminMoradores /></PageWrapper>
                             </ProtectedRoute>
                         }
                     />

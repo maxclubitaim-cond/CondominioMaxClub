@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Upload, Loader2, Trash2, ShieldCheck, FileSpreadsheet, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { supabase } from '../lib/supabase';
-import { lerPlanilha, detectarColunas, montarLista } from '../utils/planilhaMoradores';
+import { supabase } from '../../lib/supabase';
+import { lerPlanilha, detectarColunas, montarLista } from '../../utils/planilhaMoradores';
 
 const PREVIA = 8;
 
@@ -25,7 +25,7 @@ async function chamar(funcao, parametros) {
     return data;
 }
 
-function AdminListaMoradores() {
+function ListaMoradores() {
     const arquivoRef = useRef(null);
     const [situacao, setSituacao] = useState(null);
     const [erro, setErro] = useState('');
@@ -299,4 +299,4 @@ function AdminListaMoradores() {
     );
 }
 
-export default AdminListaMoradores;
+export default ListaMoradores;
