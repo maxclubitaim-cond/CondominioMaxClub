@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Package, Store, MessageSquare, MapPin, Clock, Lock, Key, X, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { LogOut, Package, Store, MessageSquare, MapPin, Clock, Lock, Key, X, Loader2, CheckCircle2, AlertCircle, Plus, Image } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { formatDate } from '../utils/dateUtils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
+import NovaEncomenda from '../components/encomendas/NovaEncomenda';
+import ImagePreviewModal from '../components/common/ImagePreviewModal';
 
 function ResidentDashboard() {
     const { morador, logoutMorador } = useAuth();
@@ -13,6 +15,9 @@ function ResidentDashboard() {
     const [encomendas, setEncomendas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [erroEncomendas, setErroEncomendas] = useState(false);
+    const [comVizinhos, setComVizinhos] = useState({}); // id da encomenda -> { recebida_por_unidade, tem_foto }
+    const [novaEncomenda, setNovaEncomenda] = useState(false);
+    const [fotoAberta, setFotoAberta] = useState(null);
     const [destaque, setDestaque] = useState(false);
     const secaoEncomendas = useRef(null);
     const [isChangingPassword, setIsChangingPassword] = useState(false);
@@ -49,6 +54,7 @@ function ResidentDashboard() {
 
             if (error) throw error;
             setEncomendas(data || []);
+            await fetchComVizinhos();
         } catch (error) {
             console.error('Erro ao buscar encomendas:', error);
             setEncomendas([]);
@@ -57,6 +63,28 @@ function ResidentDashboard() {
             setLoading(false);
         }
     }
+
+    // Se falhar, a lista continua aparecendo, só sem dizer com qual vizinho está
+    async function fetchComVizinhos() {
+        const { data, error } = await supabase.rpc('morador_encomendas_com_vizinhos', {
+            p_token: morador.token ?? null
+        });
+        if (error) console.error('Erro ao buscar encomendas com vizinhos:', error);
+        setComVizinhos(Object.fromEntries((data || []).map((v) => [v.encomenda_id, v])));
+    }
+
+    const abrirFoto = async (id) => {
+        const { data, error } = await supabase.rpc('morador_foto_encomenda', {
+            p_token: morador.token ?? null,
+            p_encomenda_id: id
+        });
+        if (error || !data) {
+            console.error('Erro ao abrir a foto:', error);
+            toast.error('Não foi possível abrir a foto.');
+            return;
+        }
+        setFotoAberta(data);
+    };
 
     const handleConfirmarRetirada = async (id) => {
         try {
@@ -222,14 +250,22 @@ function ResidentDashboard() {
                     ref={secaoEncomendas}
                     className={`mt-10 scroll-mt-28 rounded-[2rem] ring-offset-8 ring-offset-slate-50 transition-shadow duration-500 ${destaque ? 'ring-2 ring-primary/40' : ''}`}
                 >
-                    <h3 className="font-bold text-slate-900 text-xl mb-6 flex items-center gap-3">
-                        <Package className="text-primary" /> Encomendas Pendentes
-                        {encomendas.length > 0 && (
-                            <span className="bg-rose-500 text-white text-[10px] font-bold px-2 py-1 rounded-full">
-                                {encomendas.length}
-                            </span>
-                        )}
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+                        <h3 className="font-bold text-slate-900 text-xl flex items-center gap-3">
+                            <Package className="text-primary" /> Encomendas Pendentes
+                            {encomendas.length > 0 && (
+                                <span className="bg-rose-500 text-white text-[10px] font-bold px-2 py-1 rounded-full">
+                                    {encomendas.length}
+                                </span>
+                            )}
+                        </h3>
+                        <button
+                            onClick={() => setNovaEncomenda(true)}
+                            className="bg-primary text-white text-xs font-bold uppercase tracking-widest px-5 py-3 rounded-xl hover:bg-blue-600 transition-colors flex items-center gap-2"
+                        >
+                            <Plus size={16} /> Nova encomenda
+                        </button>
+                    </div>
 
                     {loading ? (
                         <div className="bg-white p-12 rounded-[2rem] border border-slate-100 shadow-sm text-center">
@@ -265,6 +301,19 @@ function ResidentDashboard() {
                                                     {enc.codigo_rastreio}
                                                 </span>
                                             )}
+                                            {comVizinhos[enc.id] && (
+                                                <span className="text-sm text-slate-700 font-bold flex items-center gap-1.5">
+                                                    <MapPin size={14} className="text-primary" /> Está com a unidade {comVizinhos[enc.id].recebida_por_unidade}
+                                                </span>
+                                            )}
+                                            {comVizinhos[enc.id]?.tem_foto && (
+                                                <button
+                                                    onClick={() => abrirFoto(enc.id)}
+                                                    className="text-xs font-bold text-primary hover:underline flex items-center gap-1.5 w-fit py-1"
+                                                >
+                                                    <Image size={14} /> Ver foto
+                                                </button>
+                                            )}
                                             <button 
                                                 onClick={() => handleConfirmarRetirada(enc.id)}
                                                 className="mt-3 bg-primary text-white text-[10px] font-bold uppercase tracking-widest px-4 py-2 rounded-xl hover:bg-blue-600 transition-colors flex items-center justify-center gap-1 w-fit"
@@ -280,11 +329,14 @@ function ResidentDashboard() {
                         <div className="bg-white p-12 rounded-[2rem] border border-slate-100 shadow-sm text-center">
                             <Package className="text-slate-200 w-12 h-12 mx-auto mb-4" />
                             <h4 className="font-bold text-slate-900 text-lg">Tudo limpo por aqui</h4>
-                            <p className="text-slate-500 text-sm mt-1">Nenhuma encomenda aguardando retirada na portaria.</p>
+                            <p className="text-slate-500 text-sm mt-1">Nenhuma encomenda aguardando retirada.</p>
                         </div>
                     )}
                 </div>
             </main>
+
+            {novaEncomenda && <NovaEncomenda morador={morador} onFechar={() => setNovaEncomenda(false)} />}
+            <ImagePreviewModal url={fotoAberta} onClose={() => setFotoAberta(null)} />
 
             {/* Modal de Troca de Senha */}
             <AnimatePresence>

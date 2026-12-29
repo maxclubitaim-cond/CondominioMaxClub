@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { Package, Search, Plus, CheckCircle, Clock, Info, PackageCheck, PackageOpen, Check, Trash2 } from 'lucide-react';
+import { Package, Search, Plus, CheckCircle, Clock, Info, PackageCheck, PackageOpen, Check, Trash2, Image } from 'lucide-react';
 import { formatDate } from '../utils/dateUtils';
 import { normalizarUnidade } from '../utils/unidades';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
+import ImagePreviewModal from '../components/common/ImagePreviewModal';
 
 function AdminPackages() {
     const { user, profile } = useAuth();
@@ -23,6 +24,8 @@ function AdminPackages() {
     const unidadeCadastro = normalizarUnidade(unidade);
     const [itemToDeliver, setItemToDeliver] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
+    const [comVizinhos, setComVizinhos] = useState({}); // id da encomenda -> { recebida_por_unidade, tem_foto }
+    const [fotoAberta, setFotoAberta] = useState(null);
 
     useEffect(() => {
         fetchEncomendas();
@@ -43,6 +46,7 @@ function AdminPackages() {
 
             if (error) throw error;
             setEncomendas(data || []);
+            await fetchComVizinhos();
         } catch (error) {
             console.error('Erro ao buscar encomendas:', error);
             toast.error('Não foi possível carregar as encomendas.');
@@ -50,6 +54,31 @@ function AdminPackages() {
             setLoading(false);
         }
     }
+
+    // Se falhar, a lista continua aparecendo, só sem dizer com qual vizinho está
+    async function fetchComVizinhos() {
+        const { data, error } = await supabase
+            .from('encomendas_vizinhos')
+            .select('encomenda_id, recebida_por_unidade, tem_foto')
+            .order('criado_em', { ascending: false })
+            .limit(1000);
+        if (error) console.error('Erro ao buscar encomendas com vizinhos:', error);
+        setComVizinhos(Object.fromEntries((data || []).map((v) => [v.encomenda_id, v])));
+    }
+
+    const abrirFoto = async (id) => {
+        const { data, error } = await supabase
+            .from('encomendas_vizinhos')
+            .select('foto')
+            .eq('encomenda_id', id)
+            .single();
+        if (error || !data?.foto) {
+            console.error('Erro ao abrir a foto:', error);
+            toast.error('Não foi possível abrir a foto.');
+            return;
+        }
+        setFotoAberta(data.foto);
+    };
 
     const handleAddEncomenda = async (e) => {
         e.preventDefault();
@@ -235,6 +264,19 @@ function AdminPackages() {
                                         </td>
                                         <td className="px-6 py-5">
                                             <span className="text-sm font-bold text-slate-700">{enc.descricao}</span>
+                                            {comVizinhos[enc.id] && (
+                                                <span className="block text-xs font-bold text-primary mt-1">
+                                                    {enc.status === 'PENDENTE' ? 'Está com' : 'Recebida por'} unidade {comVizinhos[enc.id].recebida_por_unidade}
+                                                </span>
+                                            )}
+                                            {comVizinhos[enc.id]?.tem_foto && (
+                                                <button
+                                                    onClick={() => abrirFoto(enc.id)}
+                                                    className="mt-1 text-xs font-bold text-slate-500 hover:text-primary flex items-center gap-1"
+                                                >
+                                                    <Image size={14} /> Ver foto
+                                                </button>
+                                            )}
                                         </td>
                                         <td className="px-6 py-5 hidden sm:table-cell">
                                             {enc.codigo_rastreio ? (
@@ -246,7 +288,7 @@ function AdminPackages() {
                                         <td className="px-6 py-5 hidden md:table-cell">
                                             <div className="flex flex-col">
                                                 <span className="text-xs font-bold text-slate-500">Rec: {formatDate(new Date(enc.data_recebimento))}</span>
-                                                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">Por: {enc.recebedor?.nome || 'Sistema'}</span>
+                                                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">Por: {enc.recebedor?.nome || (comVizinhos[enc.id] ? `Unidade ${comVizinhos[enc.id].recebida_por_unidade}` : 'Sistema')}</span>
                                                 
                                                 {enc.status === 'ENTREGUE' && (
                                                     <div className="mt-2 pt-2 border-t border-slate-100 flex flex-col">
@@ -295,6 +337,8 @@ function AdminPackages() {
                     )}
                 </div>
             </div>
+
+            <ImagePreviewModal url={fotoAberta} onClose={() => setFotoAberta(null)} />
 
             {/* Modal Novo Registro */}
             <AnimatePresence>
