@@ -9,6 +9,7 @@ import Pagination from '../components/common/Pagination';
 
 function AdminUsers() {
     const { profile } = useAuth();
+    const podeEditar = profile?.perfil === 'ADM'; // GESTOR só visualiza
     const [usuarios, setUsuarios] = useState([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(null); // ID do usuário sendo salvo
@@ -48,7 +49,9 @@ function AdminUsers() {
         const { error } = await supabase
             .from('perfis')
             .update({ perfil: novoPerfil })
-            .eq('id', userId);
+            .eq('id', userId)
+            .select('id')
+            .single(); // sem permissão, o banco não altera nenhuma linha e isto vira erro
 
         if (!error) {
             toast.success('Perfil atualizado com sucesso!');
@@ -80,7 +83,9 @@ function AdminUsers() {
                             const { error } = await supabase
                                 .from('perfis')
                                 .update({ ativo: !statusAtual })
-                                .eq('id', userId);
+                                .eq('id', userId)
+                                .select('id')
+                                .single();
 
                             if (!error) {
                                 setUsuarios(prev => prev.map(u => u.id === userId ? { ...u, ativo: !statusAtual } : u));
@@ -125,7 +130,7 @@ function AdminUsers() {
             <header className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="px-4 md:px-0">
                     <h1 className="text-xl md:text-2xl font-bold text-slate-900">Controle de Usuários</h1>
-                    <p className="text-slate-500 text-xs md:sm font-medium">Gerencie os níveis de acesso e visualize e-mails da equipe.</p>
+                    <p className="text-slate-500 text-xs md:sm font-medium">{podeEditar ? 'Gerencie os níveis de acesso e visualize e-mails da equipe.' : 'Consulta dos níveis de acesso. Somente o ADM pode alterar.'}</p>
                 </div>
                 <div className="relative w-full md:w-80">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
@@ -182,17 +187,25 @@ function AdminUsers() {
                                     </td>
                                     <td className="px-4 md:px-8 py-4 md:py-5 text-right">
                                         <div className="flex items-center justify-end gap-2 md:gap-3">
-                                            <select
-                                                value={pendingChanges[user.id] || user.perfil}
-                                                onChange={(e) => setPendingChanges({ ...pendingChanges, [user.id]: e.target.value })}
-                                                className={`bg-slate-50 border border-slate-200 px-2 md:px-4 py-2 md:py-2.5 rounded-xl text-[10px] md:text-xs font-bold outline-none focus:ring-2 focus:ring-primary/10 transition-all cursor-pointer ${!user.ativo ? 'opacity-50 grayscale' : 'text-slate-600'}`}
-                                                disabled={saving === user.id || !user.ativo}
-                                            >
-                                                <option value="OPERADOR">OP</option>
-                                                <option value="GESTOR">GESTOR</option>
-                                                <option value="ADM">ADM</option>
-                                            </select>
-                                            
+                                            {podeEditar ? (
+                                                <select
+                                                    value={pendingChanges[user.id] || user.perfil}
+                                                    onChange={(e) => setPendingChanges({ ...pendingChanges, [user.id]: e.target.value })}
+                                                    className={`bg-slate-50 border border-slate-200 px-2 md:px-4 py-2 md:py-2.5 rounded-xl text-[10px] md:text-xs font-bold outline-none focus:ring-2 focus:ring-primary/10 transition-all cursor-pointer ${!user.ativo ? 'opacity-50 grayscale' : 'text-slate-600'}`}
+                                                    disabled={saving === user.id || !user.ativo || profile?.id === user.id}
+                                                >
+                                                    <option value="MORADOR">MORADOR</option>
+                                                    <option value="OPERADOR">OP</option>
+                                                    <option value="GESTOR">GESTOR</option>
+                                                    <option value="ADM">ADM</option>
+                                                </select>
+                                            ) : (
+                                                <span className="text-[10px] md:text-xs font-bold text-slate-500">
+                                                    <span className="md:hidden">{user.perfil} · </span>
+                                                    {user.ativo ? 'Ativo' : 'Inativo'}
+                                                </span>
+                                            )}
+
                                             <span className="md:hidden">
                                                 {getIcon(user.perfil)}
                                             </span>
@@ -210,17 +223,19 @@ function AdminUsers() {
                                                 </motion.button>
                                             )}
 
-                                            <button
-                                                onClick={() => toggleAtivo(user.id, user.ativo)}
-                                                disabled={saving === user.id || (profile?.id === user.id)}
-                                                className={`p-2.5 rounded-xl transition-all ${user.ativo
-                                                        ? 'text-highlight bg-highlight/5 hover:bg-highlight/10'
-                                                        : 'text-slate-300 bg-slate-50 hover:bg-slate-100'
-                                                    } ${profile?.id === user.id ? 'opacity-20 cursor-not-allowed' : ''}`}
-                                                title={user.ativo ? "Inativar Usuário" : "Ativar Usuário"}
-                                            >
-                                                {user.ativo ? <ShieldCheck size={18} /> : <Shield size={18} />}
-                                            </button>
+                                            {podeEditar && (
+                                                <button
+                                                    onClick={() => toggleAtivo(user.id, user.ativo)}
+                                                    disabled={saving === user.id || (profile?.id === user.id)}
+                                                    className={`p-2.5 rounded-xl transition-all ${user.ativo
+                                                            ? 'text-highlight bg-highlight/5 hover:bg-highlight/10'
+                                                            : 'text-slate-300 bg-slate-50 hover:bg-slate-100'
+                                                        } ${profile?.id === user.id ? 'opacity-20 cursor-not-allowed' : ''}`}
+                                                    title={user.ativo ? "Inativar Usuário" : "Ativar Usuário"}
+                                                >
+                                                    {user.ativo ? <ShieldCheck size={18} /> : <Shield size={18} />}
+                                                </button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
@@ -250,9 +265,10 @@ function AdminUsers() {
                 <div className="space-y-1">
                     <h4 className="text-sm font-bold text-slate-900">Sobre as Permissões</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
+                        **MORADOR**: Todo cadastro novo entra assim, sem acesso ao painel.<br />
                         **OPERADOR**: Vizualização básica e registros operacionais.<br />
-                        **GESTOR**: Gerenciamento de avisos, itens, vagas e acesso total às senhas.<br />
-                        **ADM**: Controle total do sistema, incluindo esta gestão de usuários e perfis.
+                        **GESTOR**: Gerenciamento de avisos, itens, vagas e acesso total às senhas. Nesta tela, só visualiza.<br />
+                        **ADM**: Controle total do sistema. Único que altera funções e ativa ou inativa usuários.
                     </p>
                 </div>
             </div>
