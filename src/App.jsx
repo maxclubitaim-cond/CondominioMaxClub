@@ -19,6 +19,7 @@ import AdminAvisos from './pages/AdminAvisos';
 import AdminSuggestions from './pages/AdminSuggestions';
 import AdminAgenda from './pages/AdminAgenda';
 import AdminVolleyball from './pages/AdminVolleyball';
+import ChangePassword from './pages/ChangePassword';
 import AdminUsers from './pages/AdminUsers';
 import PublicAgenda from './pages/PublicAgenda';
 import LostFound from './pages/LostFound';
@@ -66,6 +67,7 @@ const ProtectedRoute = ({ children, allowedProfiles = [] }) => {
 
     // Se a rota for para gestores/operadores (Supabase Auth)
     if (!user) return <Navigate to="/login" replace />;
+    if (profile?.trocar_senha) return <Navigate to="/trocar-senha" replace />;
 
     if (allowedProfiles.length > 0 && !allowedProfiles.includes(profile?.perfil)) {
         return <Navigate to="/" replace />;
@@ -93,6 +95,7 @@ function AppContent() {
             <Routes location={location} key={location.pathname}>
                 <Route path="/" element={<PageWrapper><Home /></PageWrapper>} />
                 <Route path="/login" element={<PageWrapper><Login /></PageWrapper>} />
+                <Route path="/trocar-senha" element={<PageWrapper><ChangePassword /></PageWrapper>} />
                 <Route path="/morador/login" element={<PageWrapper><ResidentLogin /></PageWrapper>} />
                 <Route path="/acesso" element={<PageWrapper><AccessRegister /></PageWrapper>} />
                 <Route path="/sugestoes" element={<PageWrapper><Suggestions /></PageWrapper>} />

@@ -56,6 +56,8 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    const refreshProfile = () => (user ? fetchProfile(user.id) : undefined);
+
     const signIn = (email, password) => supabase.auth.signInWithPassword({ email, password });
     
     const signOut = async () => {
@@ -90,7 +92,7 @@ export const AuthProvider = ({ children }) => {
 
     return (
         <AuthContext.Provider value={{ 
-            user, profile, loading, signIn, signOut, 
+            user, profile, loading, signIn, signOut, refreshProfile, 
             morador, loginMorador, logoutMorador, updateMorador 
         }}>
             {children}

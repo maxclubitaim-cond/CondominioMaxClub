@@ -3,18 +3,25 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Users, Shield, ShieldCheck, ShieldAlert, Loader2, Save, Search, UserCircle, Mail } from 'lucide-react';
+import { Users, Shield, ShieldCheck, ShieldAlert, Loader2, Save, Search, UserCircle, Mail, Pencil, UserPlus } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Pagination from '../components/common/Pagination';
+import EditarUsuario from '../components/usuarios/EditarUsuario';
+import NovoUsuario from '../components/usuarios/NovoUsuario';
+
+// No banco, conta sem função no painel fica como MORADOR
+const nomePerfil = (perfil) => (perfil === 'MORADOR' ? 'Sem acesso' : perfil);
 
 function AdminUsers() {
-    const { profile } = useAuth();
+    const { profile, refreshProfile } = useAuth();
     const podeEditar = profile?.perfil === 'ADM'; // GESTOR só visualiza
     const [usuarios, setUsuarios] = useState([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(null); // ID do usuário sendo salvo
     const [searchTerm, setSearchTerm] = useState('');
     const [pendingChanges, setPendingChanges] = useState({}); // { userId: newProfile }
+    const [editando, setEditando] = useState(null); // usuário aberto na janela de edição
+    const [adicionando, setAdicionando] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const ITEMS_PER_PAGE = 10;
 
@@ -107,6 +114,11 @@ function AdminUsers() {
         ), { duration: 6000 });
     }
 
+    const aoSalvarUsuario = (mudancas) => {
+        setUsuarios(prev => prev.map(u => u.id === editando.id ? { ...u, ...mudancas } : u));
+        if (editando.id === profile?.id) refreshProfile();
+    };
+
     const filteredUsers = usuarios.filter(u =>
         u.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (u.email && u.email.toLowerCase().includes(searchTerm.toLowerCase()))
@@ -126,12 +138,20 @@ function AdminUsers() {
     if (loading) return <div className="p-8 text-center">Carregando usuários...</div>;
 
     return (
+        <>
         <div className="max-w-6xl mx-auto space-y-10 pb-20">
             <header className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="px-4 md:px-0">
                     <h1 className="text-xl md:text-2xl font-bold text-slate-900">Controle de Usuários</h1>
-                    <p className="text-slate-500 text-xs md:sm font-medium">{podeEditar ? 'Gerencie os níveis de acesso e visualize e-mails da equipe.' : 'Consulta dos níveis de acesso. Somente o ADM pode alterar.'}</p>
+                    <p className="text-slate-500 text-xs md:sm font-medium">{podeEditar ? 'Edite nome, e-mail, senha e nível de acesso da equipe.' : 'Consulta dos níveis de acesso. Somente o ADM pode alterar.'}</p>
                 </div>
+                <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+                {podeEditar && (
+                    <button type="button" onClick={() => setAdicionando(true)}
+                        className="flex items-center justify-center gap-2 bg-primary text-white font-bold text-sm px-5 py-3 rounded-2xl hover:opacity-90 transition-all shrink-0">
+                        <UserPlus size={18} /> Adicionar usuário
+                    </button>
+                )}
                 <div className="relative w-full md:w-80">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                     <input
@@ -141,6 +161,7 @@ function AdminUsers() {
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
+                </div>
                 </div>
             </header>
 
@@ -181,7 +202,7 @@ function AdminUsers() {
                                             <span className={`font-bold text-[10px] uppercase tracking-widest ${user.perfil === 'ADM' ? 'text-secondary' :
                                                 user.perfil === 'GESTOR' ? 'text-primary' : 'text-slate-400'
                                                 }`}>
-                                                {user.perfil}
+                                                {nomePerfil(user.perfil)}
                                             </span>
                                         </div>
                                     </td>
@@ -194,21 +215,23 @@ function AdminUsers() {
                                                     className={`bg-slate-50 border border-slate-200 px-2 md:px-4 py-2 md:py-2.5 rounded-xl text-[10px] md:text-xs font-bold outline-none focus:ring-2 focus:ring-primary/10 transition-all cursor-pointer ${!user.ativo ? 'opacity-50 grayscale' : 'text-slate-600'}`}
                                                     disabled={saving === user.id || !user.ativo || profile?.id === user.id}
                                                 >
-                                                    <option value="MORADOR">MORADOR</option>
+                                                    {user.perfil === 'MORADOR' && <option value="MORADOR">SEM ACESSO</option>}
                                                     <option value="OPERADOR">OP</option>
                                                     <option value="GESTOR">GESTOR</option>
                                                     <option value="ADM">ADM</option>
                                                 </select>
                                             ) : (
                                                 <span className="text-[10px] md:text-xs font-bold text-slate-500">
-                                                    <span className="md:hidden">{user.perfil} · </span>
+                                                    <span className="md:hidden">{nomePerfil(user.perfil)} · </span>
                                                     {user.ativo ? 'Ativo' : 'Inativo'}
                                                 </span>
                                             )}
 
-                                            <span className="md:hidden">
-                                                {getIcon(user.perfil)}
-                                            </span>
+                                            {!podeEditar && (
+                                                <span className="md:hidden">
+                                                    {getIcon(user.perfil)}
+                                                </span>
+                                            )}
 
                                             {pendingChanges[user.id] && pendingChanges[user.id] !== user.perfil && (
                                                 <motion.button
@@ -225,9 +248,21 @@ function AdminUsers() {
 
                                             {podeEditar && (
                                                 <button
+                                                    onClick={() => setEditando(user)}
+                                                    disabled={saving === user.id}
+                                                    className="p-2 md:p-2.5 rounded-xl text-slate-500 bg-slate-50 hover:bg-slate-100 transition-all"
+                                                    title="Editar nome, e-mail e senha"
+                                                    aria-label={`Editar ${user.nome}`}
+                                                >
+                                                    <Pencil size={18} />
+                                                </button>
+                                            )}
+
+                                            {podeEditar && (
+                                                <button
                                                     onClick={() => toggleAtivo(user.id, user.ativo)}
                                                     disabled={saving === user.id || (profile?.id === user.id)}
-                                                    className={`p-2.5 rounded-xl transition-all ${user.ativo
+                                                    className={`p-2 md:p-2.5 rounded-xl transition-all ${user.ativo
                                                             ? 'text-highlight bg-highlight/5 hover:bg-highlight/10'
                                                             : 'text-slate-300 bg-slate-50 hover:bg-slate-100'
                                                         } ${profile?.id === user.id ? 'opacity-20 cursor-not-allowed' : ''}`}
@@ -265,14 +300,26 @@ function AdminUsers() {
                 <div className="space-y-1">
                     <h4 className="text-sm font-bold text-slate-900">Sobre as Permissões</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                        **MORADOR**: Todo cadastro novo entra assim, sem acesso ao painel.<br />
-                        **OPERADOR**: Vizualização básica e registros operacionais.<br />
-                        **GESTOR**: Gerenciamento de avisos, itens, vagas e acesso total às senhas. Nesta tela, só visualiza.<br />
-                        **ADM**: Controle total do sistema. Único que altera funções e ativa ou inativa usuários.
+                        <strong>SEM ACESSO</strong>: Quem se cadastra sozinho entra assim, até o ADM escolher uma função.<br />
+                        <strong>OPERADOR</strong>: Vizualização básica e registros operacionais.<br />
+                        <strong>GESTOR</strong>: Gerenciamento de avisos, itens, vagas e acesso total às senhas. Nesta tela, só visualiza.<br />
+                        <strong>ADM</strong>: Controle total do sistema. Único que adiciona e edita usuários, altera funções e ativa ou inativa.
                     </p>
                 </div>
             </div>
         </div>
+
+            {adicionando && <NovoUsuario onCriado={fetchUsuarios} onFechar={() => setAdicionando(false)} />}
+
+            {editando && (
+                <EditarUsuario
+                    usuario={editando}
+                    proprio={editando.id === profile?.id}
+                    onSalvo={aoSalvarUsuario}
+                    onFechar={() => setEditando(null)}
+                />
+            )}
+        </>
     );
 }
 
