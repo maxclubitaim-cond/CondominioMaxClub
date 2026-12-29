@@ -5,8 +5,7 @@
 -- para montar um banco novo. As permissões seguem a regra do app: só GESTOR e ADM.
 -- Para comparar os dois: supabase/fase14_advertencias_conferencia.sql
 --
--- Nomes, tipos e campos obrigatórios das colunas foram conferidos em 29/12/2026.
--- O que está marcado com [DEDUZIDO] ainda não foi confirmado no banco.
+-- Estrutura conferida com o banco em 29/12/2026.
 
 BEGIN;
 
@@ -29,7 +28,6 @@ END;
 $$;
 
 -- 1. Tabela de Advertências
--- [DEDUZIDO] os valores padrão (DEFAULT) e a referência a perfis.
 CREATE TABLE public.advertencias (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     unidade TEXT NOT NULL,
@@ -42,28 +40,28 @@ CREATE TABLE public.advertencias (
     multa NUMERIC(10,2),                           -- valor em R$ de registros antigos; o app só lê
     obs TEXT,
     evidencias JSONB DEFAULT '[]'::jsonb,          -- lista de caminhos no bucket
-    registrado_por UUID DEFAULT auth.uid() REFERENCES public.perfis(id) ON DELETE SET NULL, -- o app não envia
-    created_at TIMESTAMPTZ DEFAULT NOW()
+    registrado_por UUID DEFAULT auth.uid(),        -- o app não envia
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT advertencias_levou_multa_ok CHECK (levou_multa IS NULL OR reincidente)
 );
 
 -- 2. Cópia das advertências excluídas
--- [DEDUZIDO] os valores padrão (DEFAULT) e a referência a perfis.
 CREATE TABLE public.advertencias_exclusoes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     advertencia_id TEXT NOT NULL,
     dados JSONB NOT NULL, -- a advertência inteira, como estava ao ser excluída
-    justificativa TEXT NOT NULL,
-    excluido_por UUID DEFAULT auth.uid() REFERENCES public.perfis(id) ON DELETE SET NULL,
+    justificativa TEXT NOT NULL CHECK (char_length(trim(justificativa)) >= 5),
+    excluido_por UUID DEFAULT auth.uid(),
     excluido_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 3. Função auxiliar: perfil de quem está logado (NULL sem login)
--- Só é criada se ainda não existir. [DEDUZIDO] o corpo da função.
+-- 3. Função auxiliar: perfil de quem está logado e ativo (NULL nos outros casos)
+-- Só é criada se ainda não existir.
 DO $$
 BEGIN
     IF to_regprocedure('public.perfil_atual()') IS NULL THEN
         CREATE FUNCTION public.perfil_atual() RETURNS TEXT AS $f$
-            SELECT perfil::text FROM public.perfis WHERE id = auth.uid();
+            SELECT perfil::text FROM public.perfis WHERE id = auth.uid() AND ativo;
         $f$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
     END IF;
 END;
