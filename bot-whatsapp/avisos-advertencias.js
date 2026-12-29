@@ -13,6 +13,7 @@ const ARQUIVO_ENVIADOS = path.join(__dirname, "avisos-enviados.json");
 const INTERVALO_MS = 30 * 1000;
 const GRUPOS_MS = 5 * 60 * 1000;
 const LIMITE_MS = 60 * 1000;
+const LOTE_MS = 3 * 60 * 1000; // menor que os 5 minutos de reserva no banco
 
 const espera = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -119,6 +120,7 @@ export function iniciarAvisosAdvertencia({ estaPronto, obterSock, enviar }) {
   }
 
   const enviados = lerEnviados();
+  const emEnvio = new Set(); // envios que ainda não terminaram, para não começar outro igual
   let erroAnterior = "";
   let ultimosGrupos = 0;
 
@@ -145,14 +147,30 @@ export function iniciarAvisosAdvertencia({ estaPronto, obterSock, enviar }) {
     gravarEnviados(enviados);
   }
 
+  // Anota em disco assim que o envio termina, mesmo que ele passe do limite de tempo.
+  // Enquanto não termina, o aviso não é enviado de novo.
+  async function enviarUmaVez(id, jid, conteudo) {
+    emEnvio.add(id);
+
+    try {
+      await enviar(jid, conteudo);
+      enviados.add(id);
+      gravarEnviados(enviados);
+      console.log("✅ Aviso de advertência enviado");
+    } finally {
+      emEnvio.delete(id);
+    }
+  }
+
   async function tratar(aviso) {
     if (enviados.has(aviso.id)) return confirmar(aviso.id);
+    if (emEnvio.has(aviso.id)) return;
 
     try {
       const { jid, marcar } = await comLimite(resolverDestino(obterSock(), aviso));
 
       try {
-        await comLimite(enviar(jid, { text: montarTexto(aviso), mentions: marcar }));
+        await comLimite(enviarUmaVez(aviso.id, jid, { text: montarTexto(aviso), mentions: marcar }));
       } catch (err) {
         if (aviso.tipo !== "grupo") throw err;
         throw new Error(`Falha ao enviar ao grupo. Confira se o bot participa dele (${err.message})`);
@@ -162,11 +180,6 @@ export function iniciarAvisosAdvertencia({ estaPronto, obterSock, enviar }) {
       await chamar("whatsapp_concluir_aviso", { p_id: aviso.id, p_erro: err.message || "Erro desconhecido" });
       return;
     }
-
-    enviados.add(aviso.id);
-    gravarEnviados(enviados);
-
-    console.log("✅ Aviso de advertência enviado");
 
     await confirmar(aviso.id);
   }
@@ -201,9 +214,11 @@ export function iniciarAvisosAdvertencia({ estaPronto, obterSock, enviar }) {
 
     for (const id of [...enviados]) await confirmar(id);
 
+    const inicio = Date.now();
+
     for (const aviso of await chamar("whatsapp_pegar_avisos", {})) {
-      // Se o WhatsApp caiu no meio do lote, o resto volta à fila sozinho em 5 minutos.
-      if (!estaPronto()) return;
+      // Se o WhatsApp caiu ou o lote demorou, o resto volta à fila sozinho em 5 minutos.
+      if (!estaPronto() || Date.now() - inicio > LOTE_MS) return;
 
       await tratar(aviso);
       await espera(2000);
