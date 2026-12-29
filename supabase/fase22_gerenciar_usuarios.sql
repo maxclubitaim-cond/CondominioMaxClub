@@ -7,7 +7,8 @@
 -- 2. O ADM gera uma senha provisória: diferente a cada vez, mostrada uma única vez.
 --    A pessoa sai de todos os aparelhos e precisa criar a própria senha ao entrar.
 -- 3. O ADM adiciona um usuário, já com a função e uma senha provisória.
--- 4. Qualquer usuário do painel troca a própria senha, informando a atual.
+-- 4. O ADM exclui um usuário. O que a pessoa registrou continua no histórico, com o nome.
+-- 5. Qualquer usuário do painel troca a própria senha, informando a atual.
 --
 -- Não altera nenhum usuário existente. Pode rodar de novo sem problema.
 
@@ -25,6 +26,7 @@ BEGIN
     END IF;
     IF NOT has_table_privilege('auth.users', 'INSERT, UPDATE')
        OR NOT has_table_privilege('auth.identities', 'INSERT, UPDATE')
+       OR NOT has_table_privilege('auth.identities', 'DELETE')
        OR NOT has_table_privilege('auth.sessions', 'DELETE')
        OR NOT has_table_privilege('auth.one_time_tokens', 'DELETE') THEN
         RAISE EXCEPTION 'Sem permissão para alterar as contas de login. Rode pelo SQL Editor do Supabase. Nada foi alterado.';
@@ -34,6 +36,7 @@ $$;
 
 -- 1. Marca de quem está com senha provisória
 ALTER TABLE public.perfis ADD COLUMN IF NOT EXISTS trocar_senha BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.perfis ADD COLUMN IF NOT EXISTS excluido_em TIMESTAMPTZ;
 
 -- Com senha provisória, a pessoa fica sem função no banco até criar a dela.
 CREATE OR REPLACE FUNCTION public.perfil_atual() RETURNS TEXT AS $$
@@ -82,7 +85,7 @@ BEGIN
 
     SELECT u.email INTO v_email_antigo
     FROM auth.users u JOIN public.perfis p ON p.id = u.id
-    WHERE u.id = p_id FOR UPDATE OF u;
+    WHERE u.id = p_id AND p.excluido_em IS NULL FOR UPDATE OF u;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Usuário não encontrado.';
     END IF;
@@ -131,7 +134,7 @@ BEGIN
         RAISE EXCEPTION 'Para a sua própria senha, use Alterar minha senha.';
     END IF;
 
-    UPDATE public.perfis SET trocar_senha = TRUE WHERE id = p_id;
+    UPDATE public.perfis SET trocar_senha = TRUE WHERE id = p_id AND excluido_em IS NULL;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Usuário não encontrado.';
     END IF;
@@ -205,7 +208,56 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = extensions, public, pg_temp;
 
--- 6. A própria pessoa troca a senha
+-- 6. Excluir usuário. Some da tela e perde o login, e o e-mail fica livre para outro cadastro.
+--    A linha em perfis fica, sem e-mail e sem função, porque o histórico (encomendas, rondas,
+--    manutenção, estoque...) aponta para ela para mostrar quem registrou.
+CREATE OR REPLACE FUNCTION public.adm_excluir_usuario(p_id UUID)
+RETURNS VOID AS $$
+DECLARE
+    v_email TEXT := 'excluido-' || p_id || '@excluido.invalid';
+BEGIN
+    IF public.perfil_atual() IS DISTINCT FROM 'ADM' THEN
+        RAISE EXCEPTION 'Só o ADM pode excluir usuários.';
+    END IF;
+    IF p_id = auth.uid() THEN
+        RAISE EXCEPTION 'Você não pode excluir o seu próprio usuário.';
+    END IF;
+
+    UPDATE public.perfis
+    SET excluido_em = now(), ativo = FALSE, perfil = 'MORADOR', email = v_email, trocar_senha = FALSE
+    WHERE id = p_id AND excluido_em IS NULL;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Usuário não encontrado (talvez já tenha sido excluído).';
+    END IF;
+
+    UPDATE auth.users SET
+        email = v_email,
+        encrypted_password = crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf', 10)),
+        raw_user_meta_data = '{}'::jsonb,
+        email_change = '',
+        email_change_token_new = '',
+        email_change_token_current = '',
+        email_change_confirm_status = 0,
+        confirmation_token = '',
+        recovery_token = '',
+        banned_until = '2999-01-01',
+        updated_at = now()
+    WHERE id = p_id;
+    DELETE FROM auth.identities WHERE user_id = p_id;
+    DELETE FROM auth.sessions WHERE user_id = p_id;
+    DELETE FROM auth.one_time_tokens WHERE user_id = p_id;
+
+    -- Para de receber notificações
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'push_subscriptions' AND column_name = 'user_id'
+    ) THEN
+        EXECUTE 'DELETE FROM public.push_subscriptions WHERE user_id::text = $1' USING p_id::text;
+    END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = extensions, public, pg_temp;
+
+-- 7. A própria pessoa troca a senha
 CREATE OR REPLACE FUNCTION public.trocar_minha_senha(p_atual TEXT, p_nova TEXT)
 RETURNS VOID AS $$
 DECLARE
@@ -249,13 +301,15 @@ REVOKE ALL ON FUNCTION public.usuario_sortear_senha() FROM PUBLIC, anon, authent
 REVOKE ALL ON FUNCTION public.adm_criar_usuario(TEXT, TEXT, TEXT) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.adm_editar_usuario(UUID, TEXT, TEXT) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.adm_gerar_senha_provisoria(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.adm_excluir_usuario(UUID) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.trocar_minha_senha(TEXT, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.adm_criar_usuario(TEXT, TEXT, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.adm_editar_usuario(UUID, TEXT, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.adm_gerar_senha_provisoria(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.adm_excluir_usuario(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.trocar_minha_senha(TEXT, TEXT) TO authenticated;
 
--- 7. Funções antigas, que o app não usa mais e as de cima substituem
+-- 8. Funções antigas, que o app não usa mais e as de cima substituem
 DO $$
 DECLARE
     f TEXT;
@@ -276,8 +330,8 @@ NOTIFY pgrst, 'reload schema';
 
 COMMIT;
 
--- Conferência: deve mostrar 4
+-- Conferência: deve mostrar 5
 SELECT count(*) AS funcoes_criadas
 FROM pg_proc
 WHERE pronamespace = 'public'::regnamespace
-  AND proname IN ('adm_criar_usuario', 'adm_editar_usuario', 'adm_gerar_senha_provisoria', 'trocar_minha_senha');
+  AND proname IN ('adm_criar_usuario', 'adm_editar_usuario', 'adm_gerar_senha_provisoria', 'adm_excluir_usuario', 'trocar_minha_senha');

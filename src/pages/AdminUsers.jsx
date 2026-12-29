@@ -3,10 +3,11 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Users, Shield, ShieldCheck, ShieldAlert, Loader2, Save, Search, UserCircle, Mail, Pencil, UserPlus } from 'lucide-react';
+import { Users, Shield, ShieldCheck, ShieldAlert, Loader2, Save, Search, UserCircle, Mail, Pencil, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Pagination from '../components/common/Pagination';
 import EditarUsuario from '../components/usuarios/EditarUsuario';
+import ExcluirUsuario from '../components/usuarios/ExcluirUsuario';
 import NovoUsuario from '../components/usuarios/NovoUsuario';
 
 // No banco, conta sem função no painel fica como MORADOR
@@ -21,6 +22,7 @@ function AdminUsers() {
     const [searchTerm, setSearchTerm] = useState('');
     const [pendingChanges, setPendingChanges] = useState({}); // { userId: newProfile }
     const [editando, setEditando] = useState(null); // usuário aberto na janela de edição
+    const [excluindo, setExcluindo] = useState(null); // usuário na confirmação de exclusão
     const [adicionando, setAdicionando] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const ITEMS_PER_PAGE = 10;
@@ -44,7 +46,7 @@ function AdminUsers() {
             .select('*')
             .order('nome');
 
-        if (data) setUsuarios(data);
+        if (data) setUsuarios(data.filter(u => !u.excluido_em));
         setLoading(false);
     }
 
@@ -181,7 +183,7 @@ function AdminUsers() {
                                 <tr key={user.id} className="text-sm hover:bg-slate-50/50 transition-colors group">
                                     <td className="px-4 md:px-8 py-4 md:py-5">
                                         <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 md:w-10 md:h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 shrink-0">
+                                            <div className="w-8 h-8 md:w-10 md:h-10 bg-slate-100 rounded-full hidden sm:flex items-center justify-center text-slate-400 shrink-0">
                                                 <UserCircle size={20} className="md:size-24" />
                                             </div>
                                             <div className="flex flex-col">
@@ -271,6 +273,18 @@ function AdminUsers() {
                                                     {user.ativo ? <ShieldCheck size={18} /> : <Shield size={18} />}
                                                 </button>
                                             )}
+
+                                            {podeEditar && (
+                                                <button
+                                                    onClick={() => setExcluindo(user)}
+                                                    disabled={saving === user.id || profile?.id === user.id}
+                                                    className="p-2 md:p-2.5 rounded-xl text-rose-500 bg-rose-50 hover:bg-rose-100 transition-all disabled:opacity-20 disabled:cursor-not-allowed"
+                                                    title="Excluir usuário"
+                                                    aria-label={`Excluir ${user.nome}`}
+                                                >
+                                                    <Trash2 size={18} />
+                                                </button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
@@ -303,13 +317,24 @@ function AdminUsers() {
                         <strong>SEM ACESSO</strong>: Quem se cadastra sozinho entra assim, até o ADM escolher uma função.<br />
                         <strong>OPERADOR</strong>: Vizualização básica e registros operacionais.<br />
                         <strong>GESTOR</strong>: Gerenciamento de avisos, itens, vagas e acesso total às senhas. Nesta tela, só visualiza.<br />
-                        <strong>ADM</strong>: Controle total do sistema. Único que adiciona e edita usuários, altera funções e ativa ou inativa.
+                        <strong>ADM</strong>: Controle total do sistema. Único que adiciona, edita e exclui usuários, altera funções e ativa ou inativa.
                     </p>
                 </div>
             </div>
         </div>
 
             {adicionando && <NovoUsuario onCriado={fetchUsuarios} onFechar={() => setAdicionando(false)} />}
+
+            {excluindo && (
+                <ExcluirUsuario
+                    usuario={excluindo}
+                    onExcluido={() => {
+                        setUsuarios(prev => prev.filter(u => u.id !== excluindo.id));
+                        setExcluindo(null);
+                    }}
+                    onFechar={() => setExcluindo(null)}
+                />
+            )}
 
             {editando && (
                 <EditarUsuario
