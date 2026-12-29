@@ -25,6 +25,8 @@ async function reduzirFoto(arquivo) {
 /** O morador registra a encomenda que recebeu para outra unidade. */
 export default function NovaEncomenda({ morador, onFechar }) {
     const [unidade, setUnidade] = useState('');
+    const [noGuardaVolume, setNoGuardaVolume] = useState(true);
+    const [observacao, setObservacao] = useState('');
     const [foto, setFoto] = useState(null);
     const [previa, setPrevia] = useState(null);
     const [salvando, setSalvando] = useState(false);
@@ -48,6 +50,10 @@ export default function NovaEncomenda({ morador, onFechar }) {
             toast.error(propria ? 'Informe o apartamento do vizinho, não o seu.' : 'Essa unidade não existe. Confira o número.');
             return;
         }
+        if (!noGuardaVolume && !observacao.trim()) {
+            toast.error('Escreva na observação onde está a encomenda.');
+            return;
+        }
 
         setSalvando(true);
         try {
@@ -65,6 +71,8 @@ export default function NovaEncomenda({ morador, onFechar }) {
             const { error } = await supabase.rpc('morador_registrar_encomenda', {
                 p_token: morador.token ?? null,
                 p_unidade: destino,
+                p_no_guarda_volume: noGuardaVolume,
+                p_observacao: noGuardaVolume ? null : observacao,
                 p_foto: imagem,
             });
             if (error) throw error;
@@ -83,7 +91,7 @@ export default function NovaEncomenda({ morador, onFechar }) {
     return (
         <Janela titulo="Nova encomenda" onFechar={onFechar}>
             <p className="text-sm text-slate-500">
-                Recebeu um pacote de outro apartamento? Registre aqui para o vizinho saber que está com você.
+                Recebeu um pacote de outro apartamento? Registre aqui para o vizinho saber que chegou.
             </p>
             <form onSubmit={registrar} className="space-y-5">
                 <div>
@@ -107,6 +115,38 @@ export default function NovaEncomenda({ morador, onFechar }) {
                         <p className="mt-2 text-xs font-medium text-slate-500">Será registrada na unidade {destino}.</p>
                     ) : null}
                 </div>
+
+                <label className="flex items-center justify-between gap-4 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 cursor-pointer">
+                    <span className="text-sm font-bold text-slate-700">Está no guarda-volume?</span>
+                    <input
+                        type="checkbox"
+                        role="switch"
+                        checked={noGuardaVolume}
+                        onChange={(e) => setNoGuardaVolume(e.target.checked)}
+                        className="peer sr-only"
+                    />
+                    <span
+                        aria-hidden="true"
+                        className="relative w-12 h-7 shrink-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-primary peer-focus-visible:ring-4 peer-focus-visible:ring-primary/20 after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-5"
+                    />
+                </label>
+
+                {!noGuardaVolume && (
+                    <div>
+                        <label htmlFor="encomenda-observacao" className={labelCls}>Observação</label>
+                        <textarea
+                            id="encomenda-observacao"
+                            value={observacao}
+                            onChange={(e) => setObservacao(e.target.value)}
+                            className={inputCls}
+                            rows={3}
+                            maxLength={300}
+                            placeholder="Onde está a encomenda? Ex: está comigo, retirar após as 18h"
+                            required
+                        />
+                        <p className="mt-2 text-xs font-medium text-slate-500">O vizinho vai ver esta observação.</p>
+                    </div>
+                )}
 
                 <div>
                     <span className={labelCls}>Foto (opcional)</span>

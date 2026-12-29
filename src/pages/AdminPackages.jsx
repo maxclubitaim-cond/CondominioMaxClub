@@ -24,7 +24,7 @@ function AdminPackages() {
     const unidadeCadastro = normalizarUnidade(unidade);
     const [itemToDeliver, setItemToDeliver] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
-    const [comVizinhos, setComVizinhos] = useState({}); // id da encomenda -> { recebida_por_unidade, tem_foto }
+    const [comVizinhos, setComVizinhos] = useState({}); // id da encomenda -> { recebida_por_unidade, observacao, tem_foto }
     const [fotoAberta, setFotoAberta] = useState(null);
 
     useEffect(() => {
@@ -59,7 +59,7 @@ function AdminPackages() {
     async function fetchComVizinhos() {
         const { data, error } = await supabase
             .from('encomendas_vizinhos')
-            .select('encomenda_id, recebida_por_unidade, tem_foto')
+            .select('encomenda_id, recebida_por_unidade, observacao, tem_foto')
             .order('criado_em', { ascending: false })
             .limit(1000);
         if (error) console.error('Erro ao buscar encomendas com vizinhos:', error);
@@ -265,9 +265,12 @@ function AdminPackages() {
                                         <td className="px-6 py-5">
                                             <span className="text-sm font-bold text-slate-700">{enc.descricao}</span>
                                             {comVizinhos[enc.id] && (
-                                                <span className="block text-xs font-bold text-primary mt-1">
-                                                    {enc.status === 'PENDENTE' ? 'Está com' : 'Recebida por'} unidade {comVizinhos[enc.id].recebida_por_unidade}
-                                                </span>
+                                                <div className="text-xs mt-1 max-w-xs break-words">
+                                                    <p className="font-bold text-primary">Recebido por {comVizinhos[enc.id].recebida_por_unidade}</p>
+                                                    <p className="font-medium text-slate-500 mt-0.5">
+                                                        {comVizinhos[enc.id].observacao || (enc.status === 'PENDENTE' ? 'Está no guarda-volume' : 'Ficou no guarda-volume')}
+                                                    </p>
+                                                </div>
                                             )}
                                             {comVizinhos[enc.id]?.tem_foto && (
                                                 <button

@@ -15,7 +15,7 @@ function ResidentDashboard() {
     const [encomendas, setEncomendas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [erroEncomendas, setErroEncomendas] = useState(false);
-    const [comVizinhos, setComVizinhos] = useState({}); // id da encomenda -> { recebida_por_unidade, tem_foto }
+    const [comVizinhos, setComVizinhos] = useState({}); // id da encomenda -> { recebida_por_unidade, observacao, tem_foto }
     const [novaEncomenda, setNovaEncomenda] = useState(false);
     const [fotoAberta, setFotoAberta] = useState(null);
     const [destaque, setDestaque] = useState(false);
@@ -290,7 +290,7 @@ function ResidentDashboard() {
                                     <div className="w-12 h-12 bg-amber-50 text-amber-500 rounded-2xl flex items-center justify-center shrink-0">
                                         <Package size={24} />
                                     </div>
-                                    <div>
+                                    <div className="min-w-0">
                                         <h4 className="font-bold text-slate-800 text-lg leading-tight mb-1">{enc.descricao}</h4>
                                         <div className="flex flex-col gap-1 mt-2">
                                             <span className="text-xs text-slate-500 flex items-center gap-1.5 font-medium">
@@ -302,9 +302,13 @@ function ResidentDashboard() {
                                                 </span>
                                             )}
                                             {comVizinhos[enc.id] && (
-                                                <span className="text-sm text-slate-700 font-bold flex items-center gap-1.5">
-                                                    <MapPin size={14} className="text-primary" /> Está com a unidade {comVizinhos[enc.id].recebida_por_unidade}
-                                                </span>
+                                                <div className="text-sm">
+                                                    <p className="text-slate-700 font-bold">Recebido por {comVizinhos[enc.id].recebida_por_unidade}</p>
+                                                    <p className="text-slate-600 font-medium flex items-start gap-1.5 mt-1">
+                                                        <MapPin size={14} className="text-primary shrink-0 mt-0.5" />
+                                                        <span className="break-words min-w-0">{comVizinhos[enc.id].observacao || 'Está no guarda-volume'}</span>
+                                                    </p>
+                                                </div>
                                             )}
                                             {comVizinhos[enc.id]?.tem_foto && (
                                                 <button

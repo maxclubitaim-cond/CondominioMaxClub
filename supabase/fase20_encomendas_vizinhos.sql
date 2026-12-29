@@ -5,7 +5,7 @@
 --
 -- O morador registra no portal a encomenda que recebeu para outra unidade, com foto
 -- opcional. Ela entra em encomendas, como as da portaria, e aparece para a unidade de
--- destino e para a equipe. Aqui ficam a mais só a unidade que está com o pacote e a foto.
+-- destino e para a equipe. Aqui ficam a mais só quem recebeu, onde o pacote está e a foto.
 --
 -- Pode rodar de novo sem problema: não apaga nenhum registro.
 
@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS public.encomendas_vizinhos (
     tem_foto BOOLEAN GENERATED ALWAYS AS (foto IS NOT NULL) STORED,
     criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- Vazio = está no guarda-volume; senão, onde está, nas palavras de quem recebeu
+ALTER TABLE public.encomendas_vizinhos ADD COLUMN IF NOT EXISTS observacao TEXT
+    CHECK (observacao = trim(observacao) AND length(observacao) BETWEEN 1 AND 300);
 CREATE INDEX IF NOT EXISTS encomendas_vizinhos_unidade_idx
     ON public.encomendas_vizinhos (recebida_por_unidade, criado_em);
 
@@ -63,14 +66,19 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '';
 
+-- Primeira versão deste arquivo, sem o guarda-volume
+DROP FUNCTION IF EXISTS public.morador_registrar_encomenda(UUID, TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.morador_encomendas_com_vizinhos(UUID);
+
 -- 3. Registra a encomenda e devolve o número dela
 CREATE OR REPLACE FUNCTION public.morador_registrar_encomenda(
-    p_token UUID, p_unidade TEXT, p_foto TEXT DEFAULT NULL
+    p_token UUID, p_unidade TEXT, p_no_guarda_volume BOOLEAN, p_observacao TEXT, p_foto TEXT DEFAULT NULL
 ) RETURNS UUID AS $$
 DECLARE
     v_origem TEXT := public.morador_da_sessao(p_token);
     v_chave TEXT := public.conferencia_unidade(p_unidade);
     v_destino TEXT;
+    v_observacao TEXT;
     v_id UUID;
 BEGIN
     -- A unidade como está no login, porque é por ela que o portal busca as encomendas;
@@ -86,6 +94,16 @@ BEGIN
         RAISE EXCEPTION 'Essa é a sua unidade. Informe o apartamento do vizinho.' USING ERRCODE = 'P0001';
     END IF;
 
+    IF NOT COALESCE(p_no_guarda_volume, FALSE) THEN
+        v_observacao := NULLIF(trim(regexp_replace(COALESCE(p_observacao, ''), '\s+', ' ', 'g')), '');
+        IF v_observacao IS NULL THEN
+            RAISE EXCEPTION 'Escreva na observação onde está a encomenda.' USING ERRCODE = 'P0001';
+        END IF;
+        IF length(v_observacao) > 300 THEN
+            RAISE EXCEPTION 'A observação passa de 300 letras.' USING ERRCODE = 'P0001';
+        END IF;
+    END IF;
+
     -- Limite por unidade, um registro por vez para a conta valer
     PERFORM pg_advisory_xact_lock(2001, hashtext(v_origem));
     IF (SELECT count(*) FROM public.encomendas_vizinhos v
@@ -95,20 +113,20 @@ BEGIN
 
     INSERT INTO public.encomendas (unidade, descricao)
     VALUES (v_destino, 'Encomenda recebida por um vizinho') RETURNING id INTO v_id;
-    INSERT INTO public.encomendas_vizinhos (encomenda_id, recebida_por_unidade, foto)
-    VALUES (v_id, v_origem, p_foto);
+    INSERT INTO public.encomendas_vizinhos (encomenda_id, recebida_por_unidade, observacao, foto)
+    VALUES (v_id, v_origem, v_observacao, p_foto);
     RETURN v_id;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
--- 4. Para a unidade de destino: com quem está cada encomenda pendente
+-- 4. Para a unidade de destino: quem recebeu e onde está cada encomenda pendente
 CREATE OR REPLACE FUNCTION public.morador_encomendas_com_vizinhos(p_token UUID)
-RETURNS TABLE (encomenda_id UUID, recebida_por_unidade TEXT, tem_foto BOOLEAN) AS $$
+RETURNS TABLE (encomenda_id UUID, recebida_por_unidade TEXT, observacao TEXT, tem_foto BOOLEAN) AS $$
 DECLARE
     v_unidade TEXT := public.morador_da_sessao(p_token);
 BEGIN
     RETURN QUERY
-    SELECT v.encomenda_id, v.recebida_por_unidade, v.tem_foto
+    SELECT v.encomenda_id, v.recebida_por_unidade, v.observacao, v.tem_foto
     FROM public.encomendas_vizinhos v JOIN public.encomendas e ON e.id = v.encomenda_id
     WHERE UPPER(e.unidade) = UPPER(v_unidade) AND e.status = 'PENDENTE';
 END;
@@ -131,13 +149,13 @@ $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '';
 -- identificação é o token da sessão.
 REVOKE EXECUTE ON FUNCTION
     public.morador_da_sessao(UUID),
-    public.morador_registrar_encomenda(UUID, TEXT, TEXT),
+    public.morador_registrar_encomenda(UUID, TEXT, BOOLEAN, TEXT, TEXT),
     public.morador_encomendas_com_vizinhos(UUID),
     public.morador_foto_encomenda(UUID, UUID)
 FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION
-    public.morador_registrar_encomenda(UUID, TEXT, TEXT),
+    public.morador_registrar_encomenda(UUID, TEXT, BOOLEAN, TEXT, TEXT),
     public.morador_encomendas_com_vizinhos(UUID),
     public.morador_foto_encomenda(UUID, UUID)
 TO anon, authenticated;
@@ -147,5 +165,5 @@ NOTIFY pgrst, 'reload schema';
 COMMIT;
 
 -- Conferência: deve aparecer "pronto"
-SELECT CASE WHEN to_regprocedure('public.morador_registrar_encomenda(uuid, text, text)') IS NOT NULL
+SELECT CASE WHEN to_regprocedure('public.morador_registrar_encomenda(uuid, text, boolean, text, text)') IS NOT NULL
             THEN 'pronto' ELSE 'faltou algo' END AS situacao;
