@@ -7,6 +7,7 @@ import {
     Trash2,
     Plus,
     LogOut,
+    KeyRound,
     LayoutDashboard,
     Calendar,
     ClipboardList,
@@ -140,6 +141,12 @@ function Dashboard() {
                             <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{profile?.perfil}</p>
                         </div>
                     </div>
+                    <Link
+                        to="/trocar-senha"
+                        className="w-full flex items-center gap-3 px-4 py-3 text-slate-400 font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-white/5 hover:text-white transition-all"
+                    >
+                        <KeyRound size={18} /> Alterar minha senha
+                    </Link>
                     <button
                         onClick={handleLogout}
                         className="w-full flex items-center gap-3 px-4 py-3.5 text-rose-400 font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-rose-500/10 transition-all group"
