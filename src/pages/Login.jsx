@@ -42,7 +42,7 @@ function Login() {
             setLoading(false);
         } else if (profileData?.perfil === 'MORADOR') {
             await supabase.auth.signOut();
-            setError('Moradores devem acessar pelo Portal do Morador.');
+            setError('Sua conta ainda não tem acesso ao painel. Se você é da equipe, fale com o administrador. Se é morador, use o Portal do Morador.');
             setLoading(false);
         } else {
             navigate('/dashboard');
@@ -90,7 +90,7 @@ function Login() {
                     <h2 className="text-3xl font-bold text-slate-900 mb-4 tracking-tight uppercase">Solicitação Enviada!</h2>
                     <p className="text-slate-500 font-medium leading-relaxed mb-10 px-4">
                         Seu acesso foi registrado. <br />
-                        A administração analisará seu perfil para liberação imediata.
+                        Se você é da equipe, aguarde o administrador liberar seu acesso ao painel.
                     </p>
                     <button
                         onClick={() => { setSuccess(false); setIsRegistering(false); }}
