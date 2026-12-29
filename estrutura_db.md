@@ -99,16 +99,23 @@ Sugestões de áreas para o formulário de manutenção.
 - `ativo`: BOOLEAN
 
 ### 14. `limpeza_piscina` [NOVO]
-Registro de manutenção química da piscina.
+Medições da piscina. Os tratamentos ficam em `tratamentos_piscina`.
 - `id`: UUID (PK)
 - `ph`: NUMERIC
 - `cloro`: NUMERIC
 - `alcalinidade`: NUMERIC
-- `fotos_antes`: JSONB (Array de URLs)
-- `fotos_depois`: JSONB (Array de URLs)
+- `fotos_antes`: JSONB (Array de URLs). Guarda as fotos da medição
+- `fotos_depois`: JSONB (Array de URLs). Só nos registros antigos; vazio nas medições novas
 - `operador_id`: UUID (FK perfis)
 - `data_registro`: TIMESTAMPTZ
 - `created_at`: TIMESTAMPTZ
+
+### 14b. `tratamentos_piscina` [NOVO]
+Tratamentos da piscina (`supabase/fase23_tratamentos_piscina.sql`).
+- `id`: UUID (PK)
+- `produtos`: JSONB (Array de `{ nome, quantidade?, unidade? }`)
+- `operador_id`: UUID (FK perfis, preenchido pelo banco)
+- `data_registro`: TIMESTAMPTZ (preenchido pelo banco)
 
 ### 15. `configuracoes_sistema` [NOVO]
 Tabela genérica de chave-valor para configurações dinâmicas do sistema.

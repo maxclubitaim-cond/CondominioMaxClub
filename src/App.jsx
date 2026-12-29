@@ -179,7 +179,7 @@ function AppContent() {
                     <Route path="vagas" element={<ProtectedRoute allowedProfiles={['OPERADOR', 'GESTOR', 'ADM']}><PageWrapper><AdminParking /></PageWrapper></ProtectedRoute>} />
                     <Route path="pulseiras" element={<PageWrapper><AdminPoolPasses /></PageWrapper>} />
                     <Route path="piscina-tratamento" element={<PageWrapper><AdminPoolCleaning /></PageWrapper>} />
-                    <Route path="empreendedores" element={<PageWrapper><AdminEntrepreneurs /></PageWrapper>} />
+                    <Route path="empreendedores" element={<ProtectedRoute allowedProfiles={['GESTOR', 'ADM']}><PageWrapper><AdminEntrepreneurs /></PageWrapper></ProtectedRoute>} />
                     <Route path="encomendas" element={<PageWrapper><AdminPackages /></PageWrapper>} />
                     <Route path="estoque" element={<ProtectedRoute allowedProfiles={['GESTOR', 'ADM']}><PageWrapper><AdminEstoque /></PageWrapper></ProtectedRoute>} />
                     <Route path="advertencias" element={<ProtectedRoute allowedProfiles={['GESTOR', 'ADM']}><PageWrapper><AdminAdvertencias /></PageWrapper></ProtectedRoute>} />
