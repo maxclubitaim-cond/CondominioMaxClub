@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, History as HistoryIcon } from 'lucide-react';
+import { Plus, Search, History as HistoryIcon, MessageCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 import { useAdvertencias } from '../hooks/useAdvertencias';
 import AdvertenciaForm from '../components/advertencias/AdvertenciaForm';
 import AdvertenciaConsulta from '../components/advertencias/AdvertenciaConsulta';
 import AdvertenciaHistorico from '../components/advertencias/AdvertenciaHistorico';
+import AdvertenciaWhatsApp from '../components/advertencias/AdvertenciaWhatsApp';
 import ImagePreviewModal from '../components/common/ImagePreviewModal';
 
 export default function AdminAdvertencias() {
-    const [activeTab, setActiveTab] = useState('registrar'); // 'registrar' | 'consultar' | 'historico'
+    const [activeTab, setActiveTab] = useState('registrar'); // 'registrar' | 'consultar' | 'historico' | 'whatsapp'
     const [saving, setSaving] = useState(false);
     const [unidades, setUnidades] = useState([]);
     const [unidadeBusca, setUnidadeBusca] = useState('');
@@ -89,7 +90,7 @@ export default function AdminAdvertencias() {
                     <p className="text-slate-500 font-medium">Registro, consulta, histórico e exportação de infrações.</p>
                 </div>
 
-                <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm w-fit">
+                <div className="flex flex-wrap bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm w-fit">
                     <button onClick={() => abrirAba('registrar')} className={tabCls('registrar')}>
                         <Plus size={18} />
                         Registrar
@@ -101,6 +102,10 @@ export default function AdminAdvertencias() {
                     <button onClick={() => abrirAba('historico')} className={tabCls('historico')}>
                         <HistoryIcon size={18} />
                         Histórico
+                    </button>
+                    <button onClick={() => abrirAba('whatsapp')} className={tabCls('whatsapp')}>
+                        <MessageCircle size={18} />
+                        WhatsApp
                     </button>
                 </div>
             </header>
@@ -149,6 +154,8 @@ export default function AdminAdvertencias() {
                         )}
                     </motion.div>
                 )}
+
+                {activeTab === 'whatsapp' && <AdvertenciaWhatsApp key="whatsapp" />}
             </AnimatePresence>
 
             <AnimatePresence>

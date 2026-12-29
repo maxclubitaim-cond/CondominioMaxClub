@@ -1,0 +1,172 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { Save, Loader2, RefreshCw, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { useAvisosWhatsApp, normalizarNumero, formatarNumero } from '../../hooks/useAvisosWhatsApp';
+
+const BOT_ATIVO_MS = 3 * 60 * 1000; // o bot consulta a fila a cada 30 s
+
+const dataHora = (iso) =>
+    new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+const situacao = (a) => {
+    if (a.enviado_em) return { Icone: CheckCircle2, cor: 'text-emerald-600', texto: `Enviado em ${dataHora(a.enviado_em)}` };
+    if (a.ultimo_erro) return { Icone: AlertTriangle, cor: 'text-red-500', texto: `Vai tentar de novo: ${a.ultimo_erro}` };
+    return { Icone: Clock, cor: 'text-amber-600', texto: 'Na fila' };
+};
+
+export default function AdvertenciaWhatsApp() {
+    const { carregar, salvar } = useAvisosWhatsApp();
+    const [dados, setDados] = useState(null);
+    const [erro, setErro] = useState('');
+    const [carregando, setCarregando] = useState(true);
+    const [salvando, setSalvando] = useState(false);
+    const [numero, setNumero] = useState('');
+    const [ativo, setAtivo] = useState(false);
+
+    // Atualizar a lista não apaga o que está sendo digitado no formulário
+    const atualizar = useCallback(async (preencherFormulario) => {
+        setCarregando(true);
+        try {
+            const d = await carregar();
+            setDados(d);
+            setErro('');
+            if (preencherFormulario) {
+                setNumero(formatarNumero(d.numero));
+                setAtivo(d.ativo);
+            }
+        } catch (err) {
+            console.error('Erro ao carregar avisos de WhatsApp:', err);
+            setErro(err?.message || 'verifique suas permissões');
+        } finally {
+            setCarregando(false);
+        }
+    }, [carregar]);
+
+    useEffect(() => {
+        atualizar(true);
+    }, [atualizar]);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        const limpo = normalizarNumero(numero);
+        if (numero.trim() && !limpo) return toast.error('Número inválido. Use DDD + telefone.');
+        if (ativo && !limpo) return toast.error('Informe o número para ligar os avisos.');
+
+        setSalvando(true);
+        try {
+            await salvar({ numero: limpo, ativo });
+            toast.success('Configuração salva!');
+            await atualizar(true);
+        } catch (err) {
+            console.error('Erro ao salvar número de WhatsApp:', err);
+            toast.error(`Erro ao salvar: ${err?.message || 'verifique suas permissões'}`);
+        } finally {
+            setSalvando(false);
+        }
+    };
+
+    const contato = dados?.ultimoContato;
+    const botAtivo = contato && Date.now() - new Date(contato).getTime() < BOT_ATIVO_MS;
+
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="space-y-6"
+        >
+            {erro && (
+                <p role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-100 text-red-600 font-medium">
+                    Não foi possível carregar os avisos: {erro}
+                </p>
+            )}
+
+            {!dados && carregando && <p className="p-20 text-center text-slate-400">Carregando...</p>}
+
+            {dados && (
+                <>
+                    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-5">
+                        <div className="flex items-center justify-between gap-4">
+                            <div>
+                                <h2 className="text-lg font-bold text-slate-800">Aviso por WhatsApp</h2>
+                                <p className="text-sm text-slate-500">
+                                    Cada advertência nova envia data, hora e descrição da infração a este número.
+                                </p>
+                            </div>
+                            <button
+                                type="button" role="switch" aria-checked={ativo} aria-label="Avisos por WhatsApp"
+                                onClick={() => setAtivo((v) => !v)}
+                                className={`relative w-14 h-8 rounded-full transition-colors shrink-0 ${ativo ? 'bg-emerald-500' : 'bg-slate-200'}`}
+                            >
+                                <span className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-white shadow transition-transform ${ativo ? 'translate-x-6' : ''}`} />
+                            </button>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2" htmlFor="zap-numero">
+                                Número que recebe os avisos
+                            </label>
+                            <input
+                                id="zap-numero" type="tel" inputMode="tel" autoComplete="off" placeholder="(11) 90000-0000"
+                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 font-medium outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
+                                value={numero} onChange={(e) => setNumero(e.target.value)}
+                            />
+                            <p className="mt-2 text-sm text-slate-500">Deve ser diferente do número usado pelo bot.</p>
+                        </div>
+
+                        <button
+                            type="submit" disabled={salvando}
+                            className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-amber-500 text-white font-bold shadow-lg shadow-amber-500/30 hover:bg-amber-600 transition disabled:opacity-60 disabled:pointer-events-none"
+                        >
+                            {salvando ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
+                            {salvando ? 'Salvando…' : 'Salvar'}
+                        </button>
+                    </form>
+
+                    <section className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-4">
+                        <div className="flex items-center justify-between gap-4">
+                            <div>
+                                <h2 className="text-lg font-bold text-slate-800">Últimos avisos</h2>
+                                <p className={`text-sm font-medium ${botAtivo ? 'text-emerald-600' : 'text-slate-500'}`}>
+                                    {botAtivo
+                                        ? 'Bot conectado'
+                                        : contato
+                                            ? `Bot sem contato desde ${dataHora(contato)}`
+                                            : 'O bot ainda não se conectou'}
+                                </p>
+                            </div>
+                            <button
+                                type="button" onClick={() => atualizar(false)} disabled={carregando} aria-label="Atualizar"
+                                className="p-3 rounded-xl text-slate-500 hover:bg-slate-50 disabled:opacity-60"
+                            >
+                                <RefreshCw size={18} className={carregando ? 'animate-spin' : ''} />
+                            </button>
+                        </div>
+
+                        {dados.avisos.length === 0 ? (
+                            <p className="text-slate-400">Nenhum aviso até agora.</p>
+                        ) : (
+                            <ul className="divide-y divide-slate-100">
+                                {dados.avisos.map((a) => {
+                                    const { Icone, cor, texto } = situacao(a);
+                                    return (
+                                        <li key={a.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                                            <span className="font-bold text-slate-700">
+                                                {a.advertencias?.unidade}
+                                                <span className="ml-2 text-sm font-medium text-slate-400">{dataHora(a.criado_em)}</span>
+                                            </span>
+                                            <span className={`flex items-center gap-2 text-sm font-medium ${cor}`}>
+                                                <Icone size={16} className="shrink-0" /> {texto}
+                                            </span>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </section>
+                </>
+            )}
+        </motion.div>
+    );
+}
