@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Camera, Image as ImageIcon, X, Save, Loader2, AlertTriangle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
-const MAX_FOTOS = 10;
+const MAX_FOTOS_EQUIPE = 10;
+const MAX_FOTOS_MORADOR = 5; // mesmo limite do banco
 
 const inputCls =
     'w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 font-medium outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10';
@@ -18,16 +19,23 @@ const agora = () => {
     };
 };
 
-export default function AdvertenciaForm({ onSubmit, saving, unidades = [] }) {
-    const inicial = agora();
-    const [unidade, setUnidade] = useState('');
+/**
+ * Registro pela equipe (padrão), denúncia do morador (`morador`) ou edição (`registro`).
+ * O morador não vê a parte de reincidência, e a edição não mexe nas fotos.
+ */
+export default function AdvertenciaForm({ onSubmit, saving, unidades = [], morador = false, registro = null }) {
+    const MAX_FOTOS = morador ? MAX_FOTOS_MORADOR : MAX_FOTOS_EQUIPE;
+    const inicial = registro
+        ? { data: registro.data_infracao, hora: registro.hora_infracao.slice(0, 5) }
+        : agora();
+    const [unidade, setUnidade] = useState(registro?.unidade ?? '');
     const [data, setData] = useState(inicial.data);
     const [hora, setHora] = useState(inicial.hora);
-    const [infracao, setInfracao] = useState('');
-    const [regimento, setRegimento] = useState('');
-    const [reincidente, setReincidente] = useState(false);
-    const [levouMulta, setLevouMulta] = useState(null); // null = ainda não respondeu
-    const [obs, setObs] = useState('');
+    const [infracao, setInfracao] = useState(registro?.infracao ?? '');
+    const [regimento, setRegimento] = useState(registro?.regimento_interno ?? '');
+    const [reincidente, setReincidente] = useState(registro?.reincidente ?? false);
+    const [levouMulta, setLevouMulta] = useState(registro?.levou_multa ?? null); // null = ainda não respondeu
+    const [obs, setObs] = useState(registro?.obs ?? '');
     const [fotos, setFotos] = useState([]); // [{ file, preview }]
     const [arrastando, setArrastando] = useState(false);
 
@@ -72,10 +80,13 @@ export default function AdvertenciaForm({ onSubmit, saving, unidades = [] }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!unidade.trim() || !data || !hora || !infracao.trim() || !regimento.trim()) {
+        // O morador pode não conhecer o regimento, e ao editar a denúncia dele o campo pode continuar vazio
+        const regimentoOpcional = morador || Boolean(registro?.denunciante_unidade);
+        if (!unidade.trim() || !data || !hora || !infracao.trim() || (!regimentoOpcional && !regimento.trim())) {
             return toast.error('Preencha todos os campos obrigatórios.');
         }
-        if (reincidente && levouMulta === null) return toast.error('Informe se levou multa ou não.');
+        // Registros antigos têm só o valor da multa, sem esta resposta
+        if (reincidente && levouMulta === null && !registro?.multa) return toast.error('Informe se levou multa ou não.');
 
         const dados = { unidade, data, hora, infracao, regimento, reincidente, levouMulta: reincidente ? levouMulta : null, obs: reincidente ? obs.trim() : '' };
         const conteudo = JSON.stringify([dados, fotos.map((f) => f.preview)]);
@@ -100,12 +111,12 @@ export default function AdvertenciaForm({ onSubmit, saving, unidades = [] }) {
             <section className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-5">
                 <h2 className="text-lg font-bold text-slate-800">Dados da infração</h2>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className={`grid grid-cols-2 gap-4 ${registro ? '' : 'md:grid-cols-4'}`}>
                     <div className="col-span-2">
-                        <label className={labelCls} htmlFor="adv-unidade">Unidade</label>
+                        <label className={labelCls} htmlFor="adv-unidade">{morador ? 'Unidade denunciada' : 'Unidade'}</label>
                         <input
                             id="adv-unidade" list="adv-unidades" className={inputCls}
-                            placeholder="Ex.: Bloco A - 101" autoComplete="off"
+                            placeholder={morador ? 'Ex.: 101' : 'Ex.: Bloco A - 101'} autoComplete="off" maxLength={morador ? 60 : undefined}
                             value={unidade} onChange={(e) => setUnidade(e.target.value)}
                         />
                         <datalist id="adv-unidades">
@@ -126,22 +137,24 @@ export default function AdvertenciaForm({ onSubmit, saving, unidades = [] }) {
                     <label className={labelCls} htmlFor="adv-infracao">Infração</label>
                     <textarea
                         id="adv-infracao" rows={4} className={`${inputCls} resize-y`}
-                        placeholder="Descreva o que aconteceu…"
+                        maxLength={morador ? 2000 : undefined} placeholder="Descreva o que aconteceu…"
                         value={infracao} onChange={(e) => setInfracao(e.target.value)}
                     />
                 </div>
 
                 <div>
-                    <label className={labelCls} htmlFor="adv-regimento">Regimento Interno</label>
+                    <label className={labelCls} htmlFor="adv-regimento">
+                        Regimento Interno {morador && <span className="normal-case tracking-normal font-medium">(opcional)</span>}
+                    </label>
                     <input
-                        id="adv-regimento" className={inputCls} placeholder="Ex.: Art. 15, inciso III"
+                        id="adv-regimento" className={inputCls} placeholder="Ex.: Art. 15, inciso III" maxLength={morador ? 200 : undefined}
                         value={regimento} onChange={(e) => setRegimento(e.target.value)}
                     />
                 </div>
             </section>
 
             {/* Evidência */}
-            <section className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-4">
+            {!registro && <section className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-4">
                 <div>
                     <h2 className="text-lg font-bold text-slate-800">Evidência <span className="text-sm font-medium text-slate-400">(opcional)</span></h2>
                     <p className="text-sm text-slate-500">Fotos da infração (até {MAX_FOTOS}). Elas são reduzidas automaticamente.</p>
@@ -183,10 +196,10 @@ export default function AdvertenciaForm({ onSubmit, saving, unidades = [] }) {
                         ))}
                     </div>
                 )}
-            </section>
+            </section>}
 
             {/* Reincidente + Multa */}
-            <section className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
+            {!morador && <section className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
                 <div className="flex items-center justify-between gap-4">
                     <div>
                         <h2 className="text-lg font-bold text-slate-800">Reincidente</h2>
@@ -246,14 +259,14 @@ export default function AdvertenciaForm({ onSubmit, saving, unidades = [] }) {
                         </motion.div>
                     )}
                 </AnimatePresence>
-            </section>
+            </section>}
 
             <button
                 type="submit" disabled={saving}
                 className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-amber-500 text-white font-bold text-base shadow-lg shadow-amber-500/30 hover:bg-amber-600 transition disabled:opacity-60 disabled:pointer-events-none"
             >
                 {saving ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
-                {saving ? 'Salvando…' : 'Salvar advertência'}
+                {saving ? 'Salvando…' : morador ? 'Registrar denúncia' : registro ? 'Salvar alterações' : 'Salvar advertência'}
             </button>
         </motion.form>
     );

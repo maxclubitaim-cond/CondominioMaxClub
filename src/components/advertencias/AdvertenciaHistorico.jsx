@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, ChevronDown, ChevronLeft, ChevronRight, Download, Loader2, Inbox, X } from 'lucide-react';
+import { Search, ChevronDown, ChevronLeft, ChevronRight, Download, Pencil, Loader2, Inbox, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 import { formatarData, textoMulta } from '../../hooks/useAdvertencias';
@@ -14,7 +14,7 @@ const labelCls = 'block text-xs font-bold uppercase tracking-wider text-slate-40
 const normalizar = (s) =>
     String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-export default function AdvertenciaHistorico({ registros = [], onExportar, onCarregarEvidencias, onImageClick }) {
+export default function AdvertenciaHistorico({ registros = [], onExportar, onCarregarEvidencias, onEditar, onImageClick }) {
     const [busca, setBusca] = useState('');
     const [filtro, setFiltro] = useState('todas'); // 'todas' | 'reincidentes' | 'primeira'
     const [de, setDe] = useState('');
@@ -177,6 +177,9 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                                     <div className="flex-1 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-bold text-slate-800">{adv.unidade}</span>
+                                            {adv.denunciante_unidade && (
+                                                <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 text-[11px] font-bold">Denúncia da {adv.denunciante_unidade}</span>
+                                            )}
                                             {adv.reincidente && (
                                                 <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-red-600 text-[11px] font-bold">Reincidente</span>
                                             )}
@@ -253,6 +256,7 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                                                     )}
                                                 </div>
 
+                                                <div className="flex flex-col sm:flex-row gap-3">
                                                 <button
                                                     type="button" onClick={() => exportar(adv)} disabled={exportandoId === adv.id}
                                                     className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-500 text-white font-bold shadow-lg shadow-amber-500/30 hover:bg-amber-600 transition disabled:opacity-60 disabled:pointer-events-none"
@@ -260,6 +264,15 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                                                     {exportandoId === adv.id ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
                                                     {exportandoId === adv.id ? 'Gerando ZIP…' : 'Exportar (ZIP)'}
                                                 </button>
+                                                {onEditar && (
+                                                    <button
+                                                        type="button" onClick={() => onEditar(adv)}
+                                                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold hover:bg-slate-100 transition"
+                                                    >
+                                                        <Pencil size={18} /> Editar
+                                                    </button>
+                                                )}
+                                                </div>
                                             </div>
                                         </motion.div>
                                     )}

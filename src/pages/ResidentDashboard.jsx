@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Package, Store, MessageSquare, MapPin, Clock, Lock, Key, X, Loader2, CheckCircle2, AlertCircle, Plus, Image, Mail } from 'lucide-react';
+import { LogOut, Package, Store, MessageSquare, Megaphone, MapPin, Clock, Lock, Key, X, Loader2, CheckCircle2, AlertCircle, Plus, Image, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { formatDate } from '../utils/dateUtils';
@@ -226,14 +226,14 @@ function ResidentDashboard() {
                     </div>
 
                     <div 
-                        onClick={() => navigate('/condomino/vagas')}
+                        onClick={() => navigate('/condomino/denuncie')}
                         className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-md transition-all group cursor-pointer"
                     >
-                        <div className="w-12 h-12 bg-emerald-50 text-emerald-500 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                            <MapPin size={24} />
+                        <div className="w-12 h-12 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                            <Megaphone size={24} />
                         </div>
-                        <h3 className="font-bold text-slate-800 text-lg">Minhas Vagas</h3>
-                        <p className="text-slate-400 text-xs font-medium mt-1">Consulte suas vagas de garagem.</p>
+                        <h3 className="font-bold text-slate-800 text-lg">Denuncie</h3>
+                        <p className="text-slate-400 text-xs font-medium mt-1">Viu algo de errado, denuncie</p>
                     </div>
 
                     <div 
