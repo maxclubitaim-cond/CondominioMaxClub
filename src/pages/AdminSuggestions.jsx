@@ -26,21 +26,23 @@ function AdminSuggestions() {
     }
 
     async function markAsRead(id, currentStatus) {
-        await supabase.from('sugestoes').update({ lido: !currentStatus }).eq('id', id);
+        const { data, error } = await supabase.from('sugestoes').update({ lido: !currentStatus }).eq('id', id).select('id');
+        if (error || !data?.length) return toast.error('Não foi possível alterar a mensagem.');
         fetchSugestoes();
     }
 
     async function deleteSugestao(id) {
         toast((t) => (
             <div className="flex flex-col gap-3">
-                <p className="text-sm font-bold text-white">Deseja apagar esta sugestão?</p>
+                <p className="text-sm font-bold text-white">Deseja apagar esta mensagem?</p>
                 <div className="flex gap-2">
                     <button 
                         onClick={async () => {
                             toast.dismiss(t.id);
-                            await supabase.from('sugestoes').delete().eq('id', id);
+                            const { data, error } = await supabase.from('sugestoes').delete().eq('id', id).select('id');
+                            if (error || !data?.length) return toast.error('Não foi possível apagar a mensagem.');
                             fetchSugestoes();
-                            toast.success('Sugestão apagada.');
+                            toast.success('Mensagem apagada.');
                         }}
                         className="bg-secondary text-white px-3 py-1.5 rounded-lg text-xs font-bold"
                     >
@@ -63,17 +65,20 @@ function AdminSuggestions() {
         <div className="max-w-5xl mx-auto space-y-8">
             <header>
                 <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-                    <MessageSquare className="text-primary" /> Sugestões e Melhorias
+                    <MessageSquare className="text-primary" /> Fale com a Gestão
                 </h1>
-                <p className="text-slate-500 text-sm">Sugestões enviadas pelos moradores através do portal.</p>
+                <p className="text-slate-500 text-sm">Reclamações e sugestões enviadas pela página inicial.</p>
             </header>
 
             <div className="grid grid-cols-1 gap-4">
                 {paginatedSugestoes.map(sug => (
                     <div key={sug.id} className={`bg-white p-6 rounded-2xl border ${sug.lido ? 'border-slate-100 opacity-60' : 'border-primary/20 shadow-md shadow-primary/5'} transition-all`}>
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div className="space-y-2 flex-1">
-                                <div className="flex items-center gap-3">
+                            <div className="space-y-2 flex-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <div className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase ${sug.tipo === 'RECLAMACAO' ? 'bg-rose-50 text-rose-600' : 'bg-primary/10 text-primary'}`}>
+                                        {sug.tipo === 'RECLAMACAO' ? 'Reclamação' : 'Sugestão'}
+                                    </div>
                                     <div className="px-3 py-1 bg-slate-100 rounded-lg text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
                                         <Building size={12} /> Unidade {sug.unidade}
                                     </div>
@@ -81,7 +86,7 @@ function AdminSuggestions() {
                                         <Clock size={12} /> {formatDateTime(sug.created_at)}
                                     </div>
                                 </div>
-                                <p className="text-slate-700 font-medium leading-relaxed">{sug.texto}</p>
+                                <p className="text-slate-700 font-medium leading-relaxed whitespace-pre-wrap break-words">{sug.texto}</p>
                             </div>
                             <div className="flex items-center gap-3 shrink-0">
                                 <button
@@ -99,7 +104,7 @@ function AdminSuggestions() {
                 ))}
                 {sugestoes.length === 0 && (
                     <div className="text-center py-20 bg-slate-100/30 rounded-[2rem] border-2 border-dashed border-slate-200">
-                        <p className="text-slate-400 font-bold italic">Nenhuma sugestão recebida ainda.</p>
+                        <p className="text-slate-400 font-bold italic">Nenhuma mensagem recebida ainda.</p>
                     </div>
                 )}
             </div>

@@ -62,7 +62,7 @@ function Dashboard() {
         { icon: <Trophy size={20} />, label: 'Vôlei', path: '/dashboard/volei', access: ['OPERADOR', 'GESTOR', 'ADM'] },
         { icon: <KeyIcon size={20} />, label: 'Senhas Portas', path: '/dashboard/senhas', access: ['GESTOR', 'ADM'] },
         { icon: <Package size={20} />, label: 'Encomendas', path: '/dashboard/encomendas', access: ['OPERADOR', 'GESTOR', 'ADM'] },
-        { icon: <MessageSquare size={20} />, label: 'Sugestões', path: '/dashboard/sugestoes', access: ['GESTOR', 'ADM'] },
+        { icon: <MessageSquare size={20} />, label: 'Fale com a Gestão', path: '/dashboard/sugestoes', access: ['GESTOR', 'ADM'] },
         { icon: <Package size={20} />, label: 'Achados e Perdidos', path: '/dashboard/achados', access: ['OPERADOR', 'GESTOR', 'ADM'] },
         { icon: <PackageSearch size={20} />, label: 'Estoque', path: '/dashboard/estoque', access: ['GESTOR', 'ADM'] },
         { icon: <Wrench size={20} />, label: 'Manutenção', path: '/dashboard/manutencao', access: ['OPERADOR', 'GESTOR', 'ADM'] },

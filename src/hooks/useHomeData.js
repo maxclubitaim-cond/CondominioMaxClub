@@ -4,7 +4,6 @@ import { supabase } from '../lib/supabase';
 export function useHomeData() {
     const [avisos, setAvisos] = useState([]);
     const [agenda, setAgenda] = useState([]);
-    const [limpeza, setLimpeza] = useState([]);
     const [classificados, setClassificados] = useState([]);
     const [empreendedores, setEmpreendedores] = useState([]);
     const [lostCount, setLostCount] = useState(0);
@@ -31,14 +30,6 @@ export function useHomeData() {
                 .order('data', { ascending: true })
                 .limit(5);
             if (dataAgenda) setAgenda(dataAgenda);
-
-            // Fetch Limpeza
-            const { data: dataLimpeza } = await supabase
-                .from('limpeza_registros')
-                .select('*, locais_limpeza(nome)')
-                .order('data_limpeza', { ascending: false })
-                .limit(3);
-            if (dataLimpeza) setLimpeza(dataLimpeza);
 
             // Fetch Classificados
             const { data: dataClassificados } = await supabase
@@ -78,7 +69,6 @@ export function useHomeData() {
     return {
         avisos,
         agenda,
-        limpeza,
         classificados,
         empreendedores,
         lostCount,

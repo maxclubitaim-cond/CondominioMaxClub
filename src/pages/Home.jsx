@@ -7,7 +7,7 @@ import { useHomeData } from '../hooks/useHomeData';
 import logo from '../assets/logo.png';
 
 import HeroSection from '../components/home/HeroSection';
-import OperationalStatus from '../components/home/OperationalStatus';
+import HomeSidebar from '../components/home/HomeSidebar';
 import NoticeBoard from '../components/home/NoticeBoard';
 import QuickActions from '../components/home/QuickActions';
 import MarketplaceShowcase from '../components/home/MarketplaceShowcase';
@@ -15,7 +15,7 @@ import EntrepreneursShowcase from '../components/home/EntrepreneursShowcase';
 import UsefulLinks from '../components/home/UsefulLinks';
 
 function Home() {
-    const { avisos, agenda, limpeza, classificados, empreendedores, lostCount, loading } = useHomeData();
+    const { avisos, agenda, classificados, empreendedores, lostCount, loading } = useHomeData();
     const [logoError, setLogoError] = useState(false);
     const navigate = useNavigate();
 
@@ -77,7 +77,7 @@ function Home() {
                 <section className="mb-24 text-center md:text-left md:flex lg:items-center md:justify-between gap-16 relative">
                     <div className="absolute top-0 left-0 w-64 h-64 bg-primary/5 rounded-full blur-[100px] -z-10" />
                     <HeroSection />
-                    <OperationalStatus limpeza={limpeza} agenda={agenda} />
+                    <HomeSidebar agenda={agenda} />
                 </section>
 
                 <NoticeBoard avisos={avisos} />
