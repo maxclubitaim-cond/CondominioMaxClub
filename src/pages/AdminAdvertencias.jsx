@@ -186,11 +186,14 @@ export default function AdminAdvertencias() {
                 {activeTab === 'whatsapp' && <AdvertenciaWhatsApp key="whatsapp" />}
             </AnimatePresence>
 
-            {edicao && (
-                <Janela titulo="Editar advertência" onFechar={() => setEdicao(null)}>
-                    <AdvertenciaForm registro={edicao.adv} onSubmit={handleEditar} saving={saving} unidades={unidades} />
-                </Janela>
-            )}
+            {/* A div evita que o espaçamento da página desloque o fundo da janela */}
+            <div>
+                {edicao && (
+                    <Janela titulo="Editar advertência" onFechar={() => setEdicao(null)}>
+                        <AdvertenciaForm registro={edicao.adv} onSubmit={handleEditar} saving={saving} unidades={unidades} />
+                    </Janela>
+                )}
+            </div>
 
             <AnimatePresence>
                 {selectedImageUrl && (

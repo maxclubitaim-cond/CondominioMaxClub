@@ -111,7 +111,7 @@ export default function AdvertenciaForm({ onSubmit, saving, unidades = [], morad
             <section className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-5">
                 <h2 className="text-lg font-bold text-slate-800">Dados da infração</h2>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className={`grid grid-cols-2 gap-4 ${registro ? '' : 'md:grid-cols-4'}`}>
                     <div className="col-span-2">
                         <label className={labelCls} htmlFor="adv-unidade">{morador ? 'Unidade denunciada' : 'Unidade'}</label>
                         <input
