@@ -15,8 +15,9 @@ const semAcento = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLo
 
 function AdminResidents() {
     const { profile } = useAuth();
-    const adm = profile?.perfil === 'ADM'; // só o ADM vê e edita os nomes
+    const adm = profile?.perfil === 'ADM'; // só o ADM vê e edita os nomes e e-mails
     const [moradores, setMoradores] = useState([]);
+    const [comEmails, setComEmails] = useState(false);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
@@ -42,7 +43,17 @@ function AdminResidents() {
     async function fetchMoradores() {
         if (adm) {
             try {
-                setMoradores(await chamar('cadastro_moradores_listar') || []);
+                let lista;
+                try {
+                    lista = await chamar('cadastro_moradores_com_emails');
+                    setComEmails(true);
+                } catch (error) {
+                    if (!error.faltaSql) throw error;
+                    // Sem a fase 25 no banco, segue só com os nomes
+                    toast.error(`Os e-mails não foram carregados: ${error.message}`);
+                    lista = await chamar('cadastro_moradores_listar');
+                }
+                setMoradores(lista || []);
                 setLoading(false);
                 return;
             } catch (error) {
@@ -127,7 +138,7 @@ function AdminResidents() {
     };
 
     const filteredMoradores = moradores.filter(m =>
-        [m.unidade, ...m.nomes].some(t => semAcento(t).includes(semAcento(searchTerm.trim())))
+        [m.unidade, ...m.nomes, ...(m.emails ?? []).map((e) => e.email)].some(t => semAcento(t).includes(semAcento(searchTerm.trim())))
     );
 
     const totalPages = Math.ceil(filteredMoradores.length / ITEMS_PER_PAGE);
@@ -138,14 +149,14 @@ function AdminResidents() {
             <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-4 md:px-0">
                 <div>
                     <h1 className="text-xl md:text-2xl font-bold text-slate-900">Gestão de Moradores</h1>
-                    <p className="text-slate-500 text-xs md:sm font-medium">{adm ? 'Unidades, nomes dos moradores e acessos do portal.' : 'Cadastre unidades e gerencie os acessos do portal.'}</p>
+                    <p className="text-slate-500 text-xs md:sm font-medium">{adm ? 'Unidades, nomes e e-mails dos moradores e acessos do portal.' : 'Cadastre unidades e gerencie os acessos do portal.'}</p>
                 </div>
                 <div className="flex flex-col md:flex-row md:items-center gap-4 w-full md:w-auto">
                     <div className="relative w-full md:w-72">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                         <input
                             type="text"
-                            placeholder={adm ? 'Buscar unidade ou nome...' : 'Buscar unidade...'}
+                            placeholder={comEmails ? 'Buscar unidade, nome ou e-mail...' : adm ? 'Buscar unidade ou nome...' : 'Buscar unidade...'}
                             className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium text-sm"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
@@ -165,7 +176,7 @@ function AdminResidents() {
 
             {emEdicao && (
                 <EditarUnidade
-                    morador={emEdicao.morador} comNomes={adm} onCriarAcesso={criarAcesso}
+                    morador={emEdicao.morador} comNomes={adm} comEmails={comEmails} onCriarAcesso={criarAcesso}
                     onFechar={() => setEmEdicao(null)}
                     onSalvo={() => { setEmEdicao(null); fetchMoradores(); }}
                 />
@@ -202,6 +213,11 @@ function AdminResidents() {
                                                             {morador.nomes.join(', ') || 'Sem nome'}
                                                         </div>
                                                     )}
+                                                    {comEmails && (morador.emails?.length ? morador.emails.map((m) => (
+                                                        <div key={m.id} className="text-xs text-slate-400 break-all">{m.email}</div>
+                                                    )) : (
+                                                        <div className="text-xs text-slate-400 italic">Sem e-mail</div>
+                                                    ))}
                                                 </div>
                                             </div>
                                         </td>
@@ -226,7 +242,7 @@ function AdminResidents() {
                                                     <button
                                                         onClick={() => setEmEdicao({ morador })}
                                                         className="p-2.5 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-xl transition-all"
-                                                        title="Editar moradores"
+                                                        title={comEmails ? 'Editar moradores e e-mails' : 'Editar moradores'}
                                                     >
                                                         <Pencil size={18} />
                                                     </button>
@@ -356,7 +372,7 @@ function AdminResidents() {
                             </div>
                             <h3 className="text-2xl font-bold text-center text-slate-800 mb-2">Excluir Acesso ao Portal</h3>
                             <p className="text-slate-500 text-center font-medium mb-8">
-                                ATENÇÃO: Tem certeza que deseja EXCLUIR o acesso da unidade {itemToDelete}? Os nomes do cadastro continuam.
+                                ATENÇÃO: Tem certeza que deseja EXCLUIR o acesso da unidade {itemToDelete}? Os nomes e e-mails do cadastro continuam.
                             </p>
                             <div className="flex flex-col gap-3">
                                 <button onClick={confirmDeleteResident} className="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-red-500/20">Confirmar Exclusão</button>
