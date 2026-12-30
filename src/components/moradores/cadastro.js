@@ -1,11 +1,17 @@
 import { supabase } from '../../lib/supabase';
 
+const ARQUIVO = {
+    cadastro_moradores_com_emails: 'fase25_emails_gestao_moradores',
+    cadastro_unidade_salvar: 'fase25_emails_gestao_moradores',
+};
+
 export async function chamar(funcao, parametros) {
     const { data, error } = await supabase.rpc(funcao, parametros);
     if (error) {
-        throw new Error(error.code === 'PGRST202'
-            ? 'falta rodar no Supabase o arquivo supabase/fase19_cadastro_unico_moradores.sql'
-            : error.message);
+        const faltaSql = error.code === 'PGRST202'; // a função ainda não existe no banco
+        throw Object.assign(new Error(faltaSql
+            ? `falta rodar no Supabase o arquivo supabase/${ARQUIVO[funcao] ?? 'fase19_cadastro_unico_moradores'}.sql`
+            : error.message), { faltaSql });
     }
     return data;
 }
