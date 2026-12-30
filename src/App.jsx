@@ -11,7 +11,6 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import DoorPasswords from './pages/DoorPasswords';
 import AccessRegister from './pages/AccessRegister';
-import Suggestions from './pages/Suggestions';
 import VolleyballBooking from './pages/VolleyballBooking';
 import CleaningHistory from './pages/CleaningHistory';
 import AdminCleaning from './pages/AdminCleaning';
@@ -98,7 +97,7 @@ function AppContent() {
                 <Route path="/trocar-senha" element={<PageWrapper><ChangePassword /></PageWrapper>} />
                 <Route path="/morador/login" element={<PageWrapper><ResidentLogin /></PageWrapper>} />
                 <Route path="/acesso" element={<PageWrapper><AccessRegister /></PageWrapper>} />
-                <Route path="/sugestoes" element={<PageWrapper><Suggestions /></PageWrapper>} />
+                <Route path="/sugestoes" element={<Navigate to="/" replace />} />
                 <Route path="/volei" element={<PageWrapper><VolleyballBooking /></PageWrapper>} />
                 <Route path="/limpeza" element={<PageWrapper><CleaningHistory /></PageWrapper>} />
                 <Route path="/agenda" element={<PageWrapper><PublicAgenda /></PageWrapper>} />

@@ -32,9 +32,10 @@ Controle de rotinas de higienização.
 - `proxima_limpeza`: DATE
 
 ### 5. `sugestoes`
-Feedback dos moradores.
+Mensagens do Fale com a Gestão (página inicial).
 - `unidade`: TEXT
-- `texto`: TEXT (max 300)
+- `tipo`: TEXT (RECLAMACAO ou SUGESTAO)
+- `texto`: TEXT (max 1000)
 - `lido`: BOOLEAN
 
 ### 6. `achados_perdidos`

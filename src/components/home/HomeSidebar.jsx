@@ -2,9 +2,10 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Calendar } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { formatDate, getDayOfMonth, getMonthName } from '../../utils/dateUtils';
+import { getDayOfMonth, getMonthName } from '../../utils/dateUtils';
+import FaleComGestao from './FaleComGestao';
 
-export default function OperationalStatus({ limpeza, agenda }) {
+export default function HomeSidebar({ agenda }) {
     const navigate = useNavigate();
 
     return (
@@ -13,32 +14,7 @@ export default function OperationalStatus({ limpeza, agenda }) {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
         >
-            <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-slate-50 rounded-full -mr-12 -mt-12 group-hover:bg-primary/5 transition-colors" />
-                <h4 className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-6 flex items-center justify-between relative z-10">
-                    Status Operacional
-                    <div className="w-2 h-2 bg-highlight rounded-full animate-pulse" />
-                </h4>
-                <div className="space-y-5 relative z-10">
-                    {limpeza.length > 0 ? limpeza.map((item, idx) => (
-                        <div key={idx} className="flex justify-between items-center group/item text-sm">
-                            <div className="flex flex-col">
-                                <span className="font-bold text-slate-900 uppercase text-[11px] tracking-wider">{item.locais_limpeza?.nome}</span>
-                                <span className="text-[10px] text-slate-400 font-bold uppercase">{formatDate(item.data_limpeza)}</span>
-                            </div>
-                            <span className="px-3 py-1 bg-highlight/10 text-highlight text-[9px] font-bold rounded-lg uppercase border border-highlight/20">Finalizado</span>
-                        </div>
-                    )) : (
-                        <p className="text-xs text-slate-400 font-bold italic">Aguardando registros...</p>
-                    )}
-                </div>
-                <button
-                    onClick={() => navigate('/limpeza')}
-                    className="w-full mt-8 py-4 bg-primary text-white font-bold text-[9px] uppercase tracking-widest rounded-2xl hover:bg-blue-600 transition-all shadow-lg shadow-primary/10"
-                >
-                    Painel de Higienização
-                </button>
-            </div>
+            <FaleComGestao />
 
             <div className="bg-slate-900 p-8 rounded-[2.5rem] shadow-xl text-white relative overflow-hidden group">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-16 -mt-16" />

@@ -275,12 +275,12 @@ function AdminOverview() {
                 />
                 <KPICard
                     icon={<MessageSquare className="text-amber-500" />}
-                    label="Sugestões"
+                    label="Fale com a Gestão"
                     value={stats.sugestoesTotal}
                     subValue={`${stats.sugestoesNaoLidas} não lidas`}
                     color="bg-amber-500"
                     onClick={() => navigate('/dashboard/sugestoes')}
-                    onExport={() => setModalConfig({ open: true, type: 'sugestoes', title: 'Relatório de Sugestões' })}
+                    onExport={() => setModalConfig({ open: true, type: 'sugestoes', title: 'Relatório Fale com a Gestão' })}
                 />
                 <KPICard
                     icon={<Package className="text-emerald-500" />}
