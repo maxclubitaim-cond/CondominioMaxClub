@@ -4,6 +4,7 @@ import { Search, Download, Trash2, Pencil, Megaphone, Loader2, AlertTriangle, In
 import { toast } from 'react-hot-toast';
 
 import { formatarData, textoMulta } from '../../hooks/useAdvertencias';
+import BotaoEntregue from './BotaoEntregue';
 
 const inputCls =
     'w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 font-medium outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10';
@@ -15,6 +16,7 @@ export default function AdvertenciaConsulta({
     onExportar,
     onExcluir,
     onEditar, // só para quem pode editar
+    onMarcarEntregue, // só para o ADM
     onImageClick,
 }) {
     const [termo, setTermo] = useState(initialUnidade);
@@ -218,6 +220,17 @@ export default function AdvertenciaConsulta({
 
                                 {/* Ações */}
                                 <footer className="px-6 md:px-8 py-5 bg-slate-50/70 border-t border-slate-100">
+                                    {onMarcarEntregue && (
+                                        <div className="mb-3">
+                                            <BotaoEntregue
+                                                entregueEm={adv.entregue_em}
+                                                onMarcar={async (entregue) => {
+                                                    const novo = await onMarcarEntregue(adv.id, entregue);
+                                                    setResultados((prev) => prev.map((r) => (r.id === adv.id ? { ...r, ...novo } : r)));
+                                                }}
+                                            />
+                                        </div>
+                                    )}
                                     <div className="flex flex-col sm:flex-row gap-3">
                                         <button
                                             type="button" onClick={() => exportar(adv)} disabled={exportandoId === adv.id}

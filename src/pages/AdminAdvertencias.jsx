@@ -29,6 +29,7 @@ export default function AdminAdvertencias() {
         registrarAdvertencia,
         buscarAdvertencias,
         editarAdvertencia,
+        marcarEntregue,
         excluirAdvertencia,
         exportarZip,
         listarHistorico,
@@ -98,6 +99,15 @@ export default function AdminAdvertencias() {
         }
     };
 
+    // Só o ADM marca a entrega, que libera a advertência completa para os Gestores
+    const handleEntregue = profile?.perfil === 'ADM'
+        ? async (id, entregue) => {
+            const novo = await marcarEntregue(id, entregue);
+            setRegistros((atual) => atual.map((r) => (r.id === id ? { ...r, ...novo } : r)));
+            return novo;
+        }
+        : undefined;
+
     const abrirAba = (aba) => {
         if (aba === 'consultar') setUnidadeBusca(''); // abertura manual: sem busca automática
         setActiveTab(aba);
@@ -158,6 +168,7 @@ export default function AdminAdvertencias() {
                             carregarUnidades();
                         }}
                         onEditar={abrirEdicao}
+                        onMarcarEntregue={handleEntregue}
                         onImageClick={(url) => setSelectedImageUrl(url)}
                     />
                 )}
@@ -177,6 +188,7 @@ export default function AdminAdvertencias() {
                                 onExportar={exportarZip}
                                 onCarregarEvidencias={assinarEvidencias}
                                 onEditar={abrirEdicao}
+                                onMarcarEntregue={handleEntregue}
                                 onImageClick={(url) => setSelectedImageUrl(url)}
                             />
                         )}

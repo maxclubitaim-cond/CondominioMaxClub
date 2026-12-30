@@ -219,7 +219,7 @@ export default function AdvertenciaWhatsApp() {
                                     return (
                                         <li key={a.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                                             <span className="font-bold text-slate-700">
-                                                {a.advertencias?.unidade}
+                                                {a.advertencias?.unidade ?? 'Advertência'}
                                                 <span className="ml-2 text-sm font-medium text-slate-400">{dataHora(a.criado_em)}</span>
                                             </span>
                                             <span className={`flex items-center gap-2 text-sm font-medium ${cor}`}>
