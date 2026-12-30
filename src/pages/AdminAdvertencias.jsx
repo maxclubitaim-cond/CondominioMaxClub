@@ -3,11 +3,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Search, History as HistoryIcon, MessageCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
+import { useAuth } from '../context/AuthContext';
 import { useAdvertencias } from '../hooks/useAdvertencias';
 import AdvertenciaForm from '../components/advertencias/AdvertenciaForm';
 import AdvertenciaConsulta from '../components/advertencias/AdvertenciaConsulta';
 import AdvertenciaHistorico from '../components/advertencias/AdvertenciaHistorico';
 import AdvertenciaWhatsApp from '../components/advertencias/AdvertenciaWhatsApp';
+import Janela from '../components/moradores/Janela';
 import ImagePreviewModal from '../components/common/ImagePreviewModal';
 
 export default function AdminAdvertencias() {
@@ -17,12 +19,16 @@ export default function AdminAdvertencias() {
     const [unidadeBusca, setUnidadeBusca] = useState('');
     const [registros, setRegistros] = useState([]);
     const [loadingHist, setLoadingHist] = useState(false);
+    const [edicao, setEdicao] = useState(null); // { adv, aoSalvar }
     const [selectedImageUrl, setSelectedImageUrl] = useState(null);
+
+    const { profile } = useAuth();
 
     const {
         listarUnidades,
         registrarAdvertencia,
         buscarAdvertencias,
+        editarAdvertencia,
         excluirAdvertencia,
         exportarZip,
         listarHistorico,
@@ -67,6 +73,26 @@ export default function AdminAdvertencias() {
             console.error('Erro detalhado:', err);
             toast.error(`Erro ao salvar: ${err?.message || 'verifique permissões e o bucket "advertencias-evidencias"'}`);
             return false;
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    // Só o ADM edita; o banco confere de novo
+    const abrirEdicao = profile?.perfil === 'ADM' ? (adv, aoSalvar) => setEdicao({ adv, aoSalvar }) : undefined;
+
+    const handleEditar = async (dados) => {
+        setSaving(true);
+        try {
+            const novo = await editarAdvertencia(edicao.adv.id, dados);
+            setRegistros((atual) => atual.map((r) => (r.id === edicao.adv.id ? { ...r, ...novo } : r)));
+            edicao.aoSalvar?.(novo);
+            setEdicao(null);
+            carregarUnidades();
+            toast.success('Advertência atualizada.');
+        } catch (err) {
+            console.error('Erro ao editar:', err);
+            toast.error(`Erro ao salvar: ${err?.message || 'tente de novo'}`);
         } finally {
             setSaving(false);
         }
@@ -131,6 +157,7 @@ export default function AdminAdvertencias() {
                             await excluirAdvertencia(id, justificativa);
                             carregarUnidades();
                         }}
+                        onEditar={abrirEdicao}
                         onImageClick={(url) => setSelectedImageUrl(url)}
                     />
                 )}
@@ -149,6 +176,7 @@ export default function AdminAdvertencias() {
                                 registros={registros}
                                 onExportar={exportarZip}
                                 onCarregarEvidencias={assinarEvidencias}
+                                onEditar={abrirEdicao}
                                 onImageClick={(url) => setSelectedImageUrl(url)}
                             />
                         )}
@@ -157,6 +185,12 @@ export default function AdminAdvertencias() {
 
                 {activeTab === 'whatsapp' && <AdvertenciaWhatsApp key="whatsapp" />}
             </AnimatePresence>
+
+            {edicao && (
+                <Janela titulo="Editar advertência" onFechar={() => setEdicao(null)}>
+                    <AdvertenciaForm registro={edicao.adv} onSubmit={handleEditar} saving={saving} unidades={unidades} />
+                </Janela>
+            )}
 
             <AnimatePresence>
                 {selectedImageUrl && (

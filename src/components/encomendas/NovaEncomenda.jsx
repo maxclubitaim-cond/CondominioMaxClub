@@ -1,27 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
-import imageCompression from 'browser-image-compression';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { normalizarUnidade } from '../../utils/unidades';
+import { fotoParaBanco } from '../../utils/fotoParaBanco';
 import { enviarAvisosDeEncomenda } from '../../utils/avisosEncomenda';
 import Janela from '../moradores/Janela';
 import { inputCls, labelCls } from '../moradores/cadastro';
-
-// O banco aceita até 700 mil caracteres; a foto reduzida fica bem abaixo disso
-async function reduzirFoto(arquivo) {
-    const menor = await imageCompression(arquivo, {
-        maxSizeMB: 0.15,
-        maxWidthOrHeight: 1200,
-        useWebWorker: true,
-        fileType: 'image/jpeg',
-    });
-    const url = await imageCompression.getDataUrlFromFile(menor);
-    if (!url.startsWith('data:image/jpeg;base64,') || url.length > 700000) {
-        throw new Error('Foto não reduzida');
-    }
-    return url;
-}
 
 /** O morador registra a encomenda que recebeu para outra unidade. */
 export default function NovaEncomenda({ morador, onFechar }) {
@@ -61,7 +46,7 @@ export default function NovaEncomenda({ morador, onFechar }) {
             let imagem = null;
             if (foto) {
                 try {
-                    imagem = await reduzirFoto(foto);
+                    imagem = await fotoParaBanco(foto);
                 } catch (erro) {
                     console.error('Erro ao preparar a foto:', erro);
                     toast.error('Não foi possível usar essa foto. Escolha outra ou registre sem foto.');

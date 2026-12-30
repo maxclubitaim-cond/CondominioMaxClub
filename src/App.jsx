@@ -46,6 +46,7 @@ import ResidentClassificados from './pages/ResidentClassificados';
 import PublicClassificados from './pages/PublicClassificados';
 import ResidentEntrepreneurs from './pages/ResidentEntrepreneurs';
 import ResidentParking from './pages/ResidentParking';
+import ResidentDenuncie from './pages/ResidentDenuncie';
 import AdminRonda from './pages/AdminRonda';
 import AdminRondaQRCodes from './pages/AdminRondaQRCodes';
 import AdminLocaisRonda from './pages/AdminLocaisRonda';
@@ -134,6 +135,15 @@ function AppContent() {
                     element={
                         <ProtectedRoute allowedProfiles={['MORADOR']}>
                             <PageWrapper><ResidentEntrepreneurs /></PageWrapper>
+                        </ProtectedRoute>
+                    }
+                />
+                
+                <Route
+                    path="/condomino/denuncie"
+                    element={
+                        <ProtectedRoute allowedProfiles={['MORADOR']}>
+                            <PageWrapper><ResidentDenuncie /></PageWrapper>
                         </ProtectedRoute>
                     }
                 />

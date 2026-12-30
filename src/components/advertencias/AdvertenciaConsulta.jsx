@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Download, Trash2, Loader2, AlertTriangle, Inbox, X } from 'lucide-react';
+import { Search, Download, Trash2, Pencil, Megaphone, Loader2, AlertTriangle, Inbox, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 import { formatarData, textoMulta } from '../../hooks/useAdvertencias';
@@ -14,6 +14,7 @@ export default function AdvertenciaConsulta({
     onBuscar,
     onExportar,
     onExcluir,
+    onEditar, // só para quem pode editar
     onImageClick,
 }) {
     const [termo, setTermo] = useState(initialUnidade);
@@ -148,6 +149,11 @@ export default function AdvertenciaConsulta({
                                     <div>
                                         <h3 className="text-xl font-extrabold text-slate-800">{adv.unidade}</h3>
                                         <p className="text-xs text-slate-400">{adv.id}</p>
+                                        {adv.denunciante_unidade && (
+                                            <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-rose-600">
+                                                <Megaphone size={14} /> Denúncia feita pela unidade {adv.denunciante_unidade}
+                                            </p>
+                                        )}
                                     </div>
                                     {adv.reincidente ? (
                                         <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 text-red-600 text-xs font-bold">
@@ -220,6 +226,16 @@ export default function AdvertenciaConsulta({
                                             {exportandoId === adv.id ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
                                             {exportandoId === adv.id ? 'Gerando ZIP…' : 'Exportar (ZIP)'}
                                         </button>
+                                        {onEditar && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onEditar(adv, (novo) =>
+                                                    setResultados((prev) => prev.map((r) => (r.id === adv.id ? { ...r, ...novo } : r))))}
+                                                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold hover:bg-slate-100 transition"
+                                            >
+                                                <Pencil size={18} /> Editar
+                                            </button>
+                                        )}
                                         <button
                                             type="button" onClick={() => abrirExclusao(adv.id)}
                                             className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-red-50 text-red-600 font-bold hover:bg-red-100 transition"

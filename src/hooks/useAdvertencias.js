@@ -22,6 +22,26 @@ export const textoMulta = (a) => {
     return a.multa ? formatarMulta(a.multa) : '—';
 };
 
+// Fotos enviadas por moradores ficam no banco, com caminhos "morador/<id>/<ordem>"
+const ehDeMorador = (path) => String(path).startsWith('morador/');
+
+/** Endereços para exibir as fotos, na mesma ordem dos caminhos. */
+async function carregarFotos(paths) {
+    if (!paths?.length) return [];
+    if (paths.every(ehDeMorador)) {
+        const { data, error } = await supabase
+            .from('advertencias_fotos_moradores')
+            .select('foto')
+            .eq('advertencia_id', paths[0].split('/')[1])
+            .order('ordem');
+        if (error) throw error;
+        return data.map((f) => f.foto);
+    }
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600);
+    if (error) throw error;
+    return (data ?? []).map((u) => u.signedUrl).filter(Boolean);
+}
+
 export function useAdvertencias() {
     /** Unidades já cadastradas (autocompletar). */
     const listarUnidades = useCallback(async () => {
@@ -85,16 +105,40 @@ export function useAdvertencias() {
 
         return Promise.all(
             data.map(async (a) => {
-                let urls = [];
-                if (a.evidencias?.length) {
-                    const { data: assinadas } = await supabase.storage
-                        .from(BUCKET)
-                        .createSignedUrls(a.evidencias, 3600);
-                    urls = (assinadas ?? []).map((u) => u.signedUrl).filter(Boolean);
-                }
+                const urls = await carregarFotos(a.evidencias).catch((err) => {
+                    console.error('Erro ao carregar evidências:', err);
+                    return [];
+                });
                 return { ...a, urls };
             })
         );
+    }, []);
+
+    /** Edição (só ADM, conferido no banco). Devolve os campos como ficaram. */
+    const editarAdvertencia = useCallback(async (id, dados) => {
+        const novo = {
+            unidade: dados.unidade.trim(),
+            data_infracao: dados.data,
+            hora_infracao: dados.hora,
+            infracao: dados.infracao.trim(),
+            regimento_interno: dados.regimento.trim() || null,
+            reincidente: dados.reincidente,
+            levou_multa: dados.levouMulta,
+            obs: dados.obs || null,
+        };
+        const { error } = await supabase.rpc('editar_advertencia', {
+            p_id: id,
+            p_unidade: novo.unidade,
+            p_data: novo.data_infracao,
+            p_hora: novo.hora_infracao,
+            p_infracao: novo.infracao,
+            p_regimento: novo.regimento_interno,
+            p_reincidente: novo.reincidente,
+            p_levou_multa: novo.levou_multa,
+            p_obs: novo.obs,
+        });
+        if (error) throw error;
+        return novo;
     }, []);
 
     /** Exclusão com justificativa (função atômica no banco). */
@@ -109,6 +153,8 @@ export function useAdvertencias() {
     /** Exporta ZIP: advertencia.txt + evidências. Nome: UNIDADE-DD-MM-AAAA-HH-MM.zip */
     const exportarZip = useCallback(async (a) => {
         const evidencias = a.evidencias || [];
+        const nomeDaFoto = (p) =>
+            ehDeMorador(p) ? `evidencia-${pad2(p.split('/').pop())}.jpg` : p.split('/').pop();
         const [ano, mes, dia] = a.data_infracao.split('-');
         const hora = a.hora_infracao.slice(0, 5);
         const nome = [
@@ -134,15 +180,21 @@ export function useAdvertencias() {
             '',
             `EVIDÊNCIAS (${evidencias.length})`,
             '-'.repeat(50),
-            ...evidencias.map((p) => `- ${p.split('/').pop()}`),
+            ...evidencias.map((p) => `- ${nomeDaFoto(p)}`),
         ].join('\r\n');
 
         const zip = new JSZip();
         zip.file('advertencia.txt', '\uFEFF' + txt); // BOM: acentos corretos no Bloco de Notas
-        for (const p of evidencias) {
+        // A unidade que denunciou não entra no arquivo, que pode ser entregue a terceiros
+        const doMorador = evidencias.length > 0 && evidencias.every(ehDeMorador);
+        if (doMorador) {
+            const fotos = await carregarFotos(evidencias);
+            fotos.forEach((f, i) => zip.file(nomeDaFoto(evidencias[i]), f.split(',')[1], { base64: true }));
+        }
+        for (const p of doMorador ? [] : evidencias) {
             const { data, error } = await supabase.storage.from(BUCKET).download(p);
             if (error) throw error;
-            zip.file(p.split('/').pop(), data);
+            zip.file(nomeDaFoto(p), data);
         }
 
         const blob = await zip.generateAsync({ type: 'blob' });
@@ -166,18 +218,14 @@ export function useAdvertencias() {
         return data;
     }, []);
 
-    /** URLs assinadas (1 h) de uma lista de caminhos do bucket. */
-    const assinarEvidencias = useCallback(async (paths) => {
-        if (!paths?.length) return [];
-        const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600);
-        if (error) throw error;
-        return (data ?? []).map((u) => u.signedUrl).filter(Boolean);
-    }, []);
+    /** Endereços das fotos de uma advertência (os do bucket valem 1 h). */
+    const assinarEvidencias = useCallback((paths) => carregarFotos(paths), []);
 
     return {
         listarUnidades,
         registrarAdvertencia,
         buscarAdvertencias,
+        editarAdvertencia,
         excluirAdvertencia,
         exportarZip,
         listarHistorico,
