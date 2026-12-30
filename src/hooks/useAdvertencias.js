@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import imageCompression from 'browser-image-compression';
 import JSZip from 'jszip';
+import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase'; // ⚠️ confirme este caminho olhando o topo do usePoolCleaning.js
 
 const BUCKET = 'advertencias-evidencias';
@@ -43,17 +44,27 @@ async function carregarFotos(paths) {
 }
 
 export function useAdvertencias() {
+    const { profile } = useAuth();
+    const ehAdm = profile?.perfil === 'ADM';
+
+    // O Gestor lê pela função do banco, que esvazia a unidade e as fotos das advertências
+    // de outras pessoas ainda não entregues (completa = false).
+    const ler = useCallback(
+        (colunas = '*') =>
+            ehAdm
+                ? supabase.from('advertencias').select(colunas)
+                : supabase.rpc('advertencias_gestor').select(colunas),
+        [ehAdm]
+    );
+
     /** Unidades já cadastradas (autocompletar). */
     const listarUnidades = useCallback(async () => {
-        const { data, error } = await supabase
-            .from('advertencias')
-            .select('unidade')
-            .limit(2000);
+        const { data, error } = await ler('unidade').not('unidade', 'is', null).limit(2000);
         if (error) throw error;
         return [...new Set(data.map((r) => r.unidade))].sort((a, b) =>
             a.localeCompare(b, 'pt-BR', { numeric: true })
         );
-    }, []);
+    }, [ler]);
 
     /** Tela 1 — envia as fotos ao Storage e grava a advertência. */
     const registrarAdvertencia = useCallback(async (dados, arquivos) => {
@@ -94,9 +105,7 @@ export function useAdvertencias() {
     /** Tela 2 — busca por unidade e já devolve URLs assinadas das fotos. */
     const buscarAdvertencias = useCallback(async (unidade) => {
         const termo = unidade.trim().replace(/[%_\\]/g, '\\$&');
-        const { data, error } = await supabase
-            .from('advertencias')
-            .select('*')
+        const { data, error } = await ler()
             .ilike('unidade', `%${termo}%`)
             .order('data_infracao', { ascending: false })
             .order('hora_infracao', { ascending: false })
@@ -112,7 +121,7 @@ export function useAdvertencias() {
                 return { ...a, urls };
             })
         );
-    }, []);
+    }, [ler]);
 
     /** Edição (só ADM, conferido no banco). Devolve os campos como ficaram. */
     const editarAdvertencia = useCallback(async (id, dados) => {
@@ -139,6 +148,16 @@ export function useAdvertencias() {
         });
         if (error) throw error;
         return novo;
+    }, []);
+
+    /** Marca ou desmarca como entregue (só ADM, conferido no banco). Devolve o que mudou. */
+    const marcarEntregue = useCallback(async (id, entregue) => {
+        const { data, error } = await supabase.rpc('marcar_advertencia_entregue', {
+            p_id: id,
+            p_entregue: entregue,
+        });
+        if (error) throw error;
+        return { entregue_em: data };
     }, []);
 
     /** Exclusão com justificativa (função atômica no banco). */
@@ -208,15 +227,13 @@ export function useAdvertencias() {
 
     /** Página de Histórico — todas as advertências (mais recentes primeiro), sem fotos. */
     const listarHistorico = useCallback(async () => {
-        const { data, error } = await supabase
-            .from('advertencias')
-            .select('*')
+        const { data, error } = await ler()
             .order('data_infracao', { ascending: false })
             .order('hora_infracao', { ascending: false })
             .limit(1000);
         if (error) throw error;
         return data;
-    }, []);
+    }, [ler]);
 
     /** Endereços das fotos de uma advertência (os do bucket valem 1 h). */
     const assinarEvidencias = useCallback((paths) => carregarFotos(paths), []);
@@ -226,6 +243,7 @@ export function useAdvertencias() {
         registrarAdvertencia,
         buscarAdvertencias,
         editarAdvertencia,
+        marcarEntregue,
         excluirAdvertencia,
         exportarZip,
         listarHistorico,

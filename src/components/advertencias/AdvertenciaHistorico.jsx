@@ -4,6 +4,7 @@ import { Search, ChevronDown, ChevronLeft, ChevronRight, Download, Pencil, Loade
 import { toast } from 'react-hot-toast';
 
 import { formatarData, textoMulta } from '../../hooks/useAdvertencias';
+import BotaoEntregue from './BotaoEntregue';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -14,7 +15,7 @@ const labelCls = 'block text-xs font-bold uppercase tracking-wider text-slate-40
 const normalizar = (s) =>
     String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-export default function AdvertenciaHistorico({ registros = [], onExportar, onCarregarEvidencias, onEditar, onImageClick }) {
+export default function AdvertenciaHistorico({ registros = [], onExportar, onCarregarEvidencias, onEditar, onMarcarEntregue, onImageClick }) {
     const [busca, setBusca] = useState('');
     const [filtro, setFiltro] = useState('todas'); // 'todas' | 'reincidentes' | 'primeira'
     const [de, setDe] = useState('');
@@ -42,6 +43,9 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
         setPagina(1);
         setAbertoId(null);
     }, [busca, filtro, de, ate]);
+
+    // Para o Gestor, as de outras pessoas ainda não entregues vêm sem unidade, multa e fotos
+    const temRestrita = registros.some((r) => r.completa === false);
 
     const stats = useMemo(() => ({
         total: filtrados.length,
@@ -94,9 +98,9 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {[
                     ['Advertências', stats.total],
-                    ['Unidades', stats.unidades],
+                    ...(temRestrita ? [] : [['Unidades', stats.unidades]]),
                     ['Reincidentes', stats.reincidentes],
-                    ['Com multa', stats.multas],
+                    ...(temRestrita ? [] : [['Com multa', stats.multas]]),
                 ].map(([rotulo, valor]) => (
                     <div key={rotulo} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{rotulo}</p>
@@ -160,6 +164,7 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                 <section className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-100">
                     {visiveis.map((adv) => {
                         const aberto = abertoId === adv.id;
+                        const restrita = adv.completa === false;
                         const [ano, mes, dia] = adv.data_infracao.split('-');
                         const qtdFotos = (adv.evidencias || []).length;
                         const urls = urlsPorId[adv.id] || [];
@@ -176,7 +181,13 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-bold text-slate-800">{adv.unidade}</span>
+                                            <span className="font-bold text-slate-800">{restrita ? 'Advertência' : adv.unidade}</span>
+                                            {restrita && (
+                                                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-bold">Ainda não entregue</span>
+                                            )}
+                                            {adv.entregue_em && (
+                                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">Entregue</span>
+                                            )}
                                             {adv.denunciante_unidade && (
                                                 <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 text-[11px] font-bold">Denúncia da {adv.denunciante_unidade}</span>
                                             )}
@@ -191,7 +202,7 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                                     </div>
                                     <div className="hidden sm:block text-right text-xs text-slate-400 shrink-0">
                                         <div className="font-bold text-slate-500">{adv.hora_infracao.slice(0, 5)}</div>
-                                        <div>{qtdFotos} {qtdFotos === 1 ? 'foto' : 'fotos'}</div>
+                                        {!restrita && <div>{qtdFotos} {qtdFotos === 1 ? 'foto' : 'fotos'}</div>}
                                     </div>
                                     <ChevronDown size={20} className={`shrink-0 text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />
                                 </button>
@@ -211,7 +222,8 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                                                         ['Data', formatarData(adv.data_infracao)],
                                                         ['Hora', adv.hora_infracao.slice(0, 5)],
                                                         ['Regimento Interno', adv.regimento_interno || '—'],
-                                                        ...(adv.reincidente ? [['Levou multa', textoMulta(adv), adv.levou_multa === true]] : []),
+                                                        ...(restrita ? [['Evidência', adv.evidencia ? 'Sim' : 'Não'], ['Reincidente', adv.reincidente ? 'Sim' : 'Não']] : []),
+                                                        ...(adv.reincidente && !restrita ? [['Levou multa', textoMulta(adv), adv.levou_multa === true]] : []),
                                                     ].map(([rotulo, valor, destaque]) => (
                                                         <div key={rotulo} className="rounded-2xl bg-white border border-slate-100 px-4 py-3">
                                                             <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{rotulo}</dt>
@@ -232,6 +244,13 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                                                     </div>
                                                 )}
 
+                                                {restrita && (
+                                                    <p className="text-sm text-slate-500">
+                                                        A unidade e as fotos aparecem quando o ADM marcar esta advertência como entregue.
+                                                    </p>
+                                                )}
+
+                                                {!restrita && (<>
                                                 <div>
                                                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
                                                         Evidências ({qtdFotos})
@@ -256,6 +275,13 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                                                     )}
                                                 </div>
 
+                                                {onMarcarEntregue && (
+                                                    <BotaoEntregue
+                                                        entregueEm={adv.entregue_em}
+                                                        onMarcar={(entregue) => onMarcarEntregue(adv.id, entregue)}
+                                                    />
+                                                )}
+
                                                 <div className="flex flex-col sm:flex-row gap-3">
                                                 <button
                                                     type="button" onClick={() => exportar(adv)} disabled={exportandoId === adv.id}
@@ -273,6 +299,7 @@ export default function AdvertenciaHistorico({ registros = [], onExportar, onCar
                                                     </button>
                                                 )}
                                                 </div>
+                                                </>)}
                                             </div>
                                         </motion.div>
                                     )}
